@@ -219,7 +219,10 @@ export const SpecScene = z.object({
   cut: z.string().min(1).max(40).optional(),
   zoom: z.object({ from: z.number().min(1).max(3), to: z.number().min(1).max(3) }).strict().optional(),
   pops: z.array(z.object({ say: z.string().min(1).max(80), amount: z.number().min(0).max(1).optional() }).strict()).max(8).optional(),
-  bubble: z.object({ sizeU: px(120, 600).optional(), ringColour: SpecHex.optional(), ringWidthU: px(0, 40).optional(), topU: px(0, 1900).optional(), focus: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), zoom: z.number().min(0.2).max(3) }).strict().optional() }).strict().optional(),
+  bubble: z.object({ sizeU: px(120, 600).optional(), ringColour: SpecHex.optional(), ringWidthU: px(0, 40).optional(), topU: px(0, 1900).optional(), focus: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), zoom: z.number().min(0.2).max(3) }).strict().optional(),
+    /** Build kit F3 / A27: no face that looks down, away or has closed eyes in the bubble for more than 0.3 s — `hide` drops the bubble for the
+     *  whole scene, `hideMs` for scene-relative ranges [from, to] (the agent decides from media.frames / composition.frames). */
+    hide: z.boolean().optional(), hideMs: z.array(z.tuple([z.number().int().min(0), z.number().int().min(0)])).max(12).optional() }).strict().optional(),
   heading: SpecText.optional(), blocks: z.array(SpecBlock).max(10).optional(),
   /** card: music lift over the silent card (default music.liftOverSilent); tag under the card ("ilustrasi · bukan cuplikan asli"). */
   musicLift: z.number().min(1).max(3).optional(), tag: SpecText.optional(),
@@ -326,7 +329,7 @@ export const SCENE_COMPOSE_SIGNATURE =
 export const TALKING_HEAD_SIGNATURE =
   'TALKING-HEAD MODE (the project has a footage analysis: envelope.footageAnalysis lists the cuts): set talkingHead: {} (the app fills the master and the cuts) and use ONE scene per cut, in cut order, with roles ' +
   'talk {cut: "<cut id>", zoom?: {from, to}, pops?: [{say, amount?}], blocks?} (the speaker full screen with a slow punch-in; chips pop on spoken words), ' +
-  'explain {cut, heading, blocks: Block[], source?, bubble?: {sizeU, ringColour, ringWidthU, topU, focus}} (full-page graphics, the speaker in a round bubble at the bottom), ' +
+  'explain {cut, heading, blocks: Block[], source?, bubble?: {sizeU, ringColour, ringWidthU, topU, focus, hide?, hideMs?: [[fromMs, toMs]]}} (full-page graphics, the speaker in a round bubble at the bottom; hide the bubble where the speaker looks down / away or the eyes are closed), ' +
   'card {durationMs: 3000, heading?, blocks, tag?: "ilustrasi · bukan cuplikan asli", musicLift?} (silent drawn card for a source clip you do not have), hold {durationMs: 1200} (silent continuation of the previous graphics), ' +
   'poster {imageAssetId, scale?: 0.78, handle, durationMs: 3500} (last). Block = {kind: heading|chip|tag|source|icon|rows|bars|day-strip|browser-card|typing-box|note|stat|text|image|video, text?, icon?, tone?, rows?: [{badge?, title, sub?, right?, rightSub?, tone?}], bars?: [{label, value, display?, unit?}], strip?: [{label, fromH, toH}], hours?, urlText?, title?, progress?, caption?, prefixBadge?, sendAt?, value?, label?, unit?, at?: {say: "words of the cut"} | {ms}, sfx?: whoosh|pop|click|tick|ding|rise}. ' +
   'CUTAWAYS (ADR-041): a block {kind: "image", assetId (a Library picture, e.g. an imported article picture or screenshot), annotations?: [{kind: arrow|box|circle|x|label, x, y, w?, h?, text?}], bg?: blur|paper|dark, pan?, at, ms?} or {kind: "video", assetId (a Library clip), fromMs?, toMs?, at, ms?} covers the whole frame over the speaker from its anchor for ms (default: until the next block or the cut end); the speaker keeps talking, the bubble is hidden under it. ' +

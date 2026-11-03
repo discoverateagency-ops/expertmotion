@@ -33,6 +33,8 @@ export const REELS = Object.freeze({
   sfxLevel: 0.55, sfxLeadFrames: 2, musicVolume: 0.3, musicLift: 1.5, musicFadeInMs: 500, musicFadeOutMs: 2500, musicRampMs: 300,
   cardMs: 3000, holdMs: 1200, posterMs: 3500, posterScale: 0.78,
   zoomA: Object.freeze([1.12, 1.2] as const), zoomB: Object.freeze([1.28, 1.36] as const), popAmount: 0.1, popMs: 400,
+  /** Build kit S12 / channel profile `motion.on_camera_zoom_levels`: the on-camera punch-ins cycle through four levels. */
+  zoomCycle: Object.freeze([[1.12, 1.2], [1.28, 1.36], [1.12, 1.19], [1.28, 1.35]] as const),
   pauseMs: 350, blockStepMs: 600,
   palette: 'preset:palette.reels-navy', fontPair: 'preset:fontpair.poppins-inter', headingFont: 'Poppins', headingFontPreset: 'preset:font.poppins',
   colours: Object.freeze({ bg: '#0B1526', bg2: '#121F38', text: '#F4F6FB', accent: '#FFD43B', accent2: '#4DD4C4', negative: '#FF5C5C', warning: '#FFA94D', muted: '#8A97B3' }),
@@ -485,7 +487,8 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
       if (s.role === 'talk') {
         if (master) {
           // the punch-in travels with the insert (`zoom` of op:clip.insert = the Clip.zoom op:clip.setZoom writes): the clip has no id yet
-          const z = s.zoom ?? (talkN % 2 === 0 ? { from: REELS.zoomA[0], to: REELS.zoomA[1] } : { from: REELS.zoomB[0], to: REELS.zoomB[1] });
+          const lv = REELS.zoomCycle[talkN % REELS.zoomCycle.length]!;
+          const z = s.zoom ?? { from: lv[0], to: lv[1] };
           const pops = (s.pops ?? []).map((p) => { const t = say(b, p.say); if (t === null) risks.push({ code: 'say-not-found', severity: 'info', message: id ? `Adegan ${b.i + 1}: "${p.say}" tidak terdengar; tanpa zoom kejut.` : `Scene ${b.i + 1}: "${p.say}" is not heard; no zoom pop.` }); return t === null ? null : { atMs: t, amount: p.amount ?? REELS.popAmount, durationMs: Number(REELS.popMs) }; }).filter((p): p is { atMs: number; amount: number; durationMs: number } => p !== null);
           add('op:clip.insert', { assetId: master, trimBeforeMs: cut.startMs, durationMs: b.lenMs, volume: 0, muted: true, objectFit: 'cover', zoom: { from: z.from, to: z.to, ...(pops.length ? { pops } : {}) } }, { kind: 'sequence' });
           footage.push({ scene: b.i, assetId: master, hasAudio: false, volume: 0 });
@@ -509,14 +512,17 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         clipIndex++;
         playSfx(b, 'whoosh', 0, 'scene start', Infinity);
         const cutaways = cutawaysOf(b, s.blocks ?? []);                                // ADR-041: the bubble is not placed while a cutaway is on
-        if (master) {
+        if (master && !s.bubble?.hide) {
           const bb = s.bubble ?? {}, size = bb.sizeU ?? REELS.bubbleSizeU, top = bb.topU ?? REELS.bubbleTopU;
           // the bubble scales in once; when explain scenes follow each other it stays put (the same speaker continues)
           let entrance = prevExplain === null;
           // the bubble's segments = the scene minus the cutaway windows (each ≥ 300 ms), every segment trimmed to its own moment of the cut
           const gaps: Array<[number, number]> = [];
           let cursor = 0;
-          for (const cw of cutaways) { if (cw.fromRel - cursor >= 300) gaps.push([cursor, cw.fromRel]); cursor = Math.max(cursor, cw.toRel); }
+          // F3: the stretches the agent marked (looking down / away, eyes closed) are taken out like cutaways
+          const away = [...cutaways.map((cw) => [cw.fromRel, cw.toRel] as [number, number]), ...(bb.hideMs ?? []).map(([a, z]) => [Math.max(0, a), Math.min(b.lenMs, z)] as [number, number])]
+            .filter(([a, z]) => z > a).sort((x, y) => x[0] - y[0]);
+          for (const [fromRel, toRel] of away) { if (fromRel - cursor >= 300) gaps.push([cursor, fromRel]); cursor = Math.max(cursor, toRel); }
           if (b.lenMs - cursor >= 300) gaps.push([cursor, b.lenMs]);
           for (const [g0, g1] of gaps) {
             bubbleOps.push(add('op:overlay.addVideo', { assetId: master, atMs: b.startMs + g0, durationMs: g1 - g0, trimBeforeMs: cut.startMs + g0, muted: true, shape: 'circle', size, position: { x: 0, y: round1(top + size / 2 - f.h / 2) },

@@ -109,7 +109,7 @@ describe('talking-head composer on the generic "harga kopi" fixture (6 cuts, 9 s
   it('talk scenes: the master trimmed to the cut with alternating punch-ins and zoom pops on the spoken word', () => {
     const talks = m.tracks.video.filter((c) => c.assetId === 'MASTER');
     expect(talks.map((c) => c.trimBeforeMs)).toEqual([CUTS[0]!.startMs, CUTS[4]!.startMs, CUTS[5]!.startMs]);
-    expect(talks.map((c) => [c.zoom?.from, c.zoom?.to])).toEqual([[1.12, 1.2], [1.28, 1.36], [1.12, 1.2]]);
+    expect(talks.map((c) => [c.zoom?.from, c.zoom?.to])).toEqual([[1.12, 1.2], [1.28, 1.36], [1.12, 1.19]]);   // build kit S12: the four-level cycle 1.12-1.20, 1.28-1.36, 1.12-1.19, 1.28-1.35
     const naik = CUTS[0]!.words.find((w) => w.text === 'naik')!;
     expect(talks[0]!.zoom?.pops).toEqual([{ atMs: naik.fromMs - CUTS[0]!.startMs, amount: 0.1, durationMs: 400 }]);
     const mahal = CUTS[4]!.words.find((w) => w.text.startsWith('mahal'))!;
@@ -412,5 +412,21 @@ describe('media tools, envelope block and prompt set', () => {
     expect(EDITOR_SYSTEM).toContain('cover.render');
     expect(EDITOR_SYSTEM).toContain('media.analysis.get');
     expect(EDITOR_SYSTEM).not.toMatch(/nuklir|SMR/i);
+  });
+});
+
+describe('build kit F3 / A27: the bubble is hidden where the speaker looks down or away', () => {
+  const explainIdx = SPEC.scenes.map((s, i) => [s, i] as const).filter(([s]) => s.role === 'explain').map(([, i]) => i);
+  const withBubble = (i: number, bubble: Record<string, unknown>): VideoSpecT => ({ ...SPEC, scenes: SPEC.scenes.map((s, k) => (k === i ? { ...s, bubble: { ...(s as { bubble?: object }).bubble, ...bubble } } : s)) } as VideoSpecT);
+  it('hide: no bubble in that scene, the others keep theirs', () => {
+    const { r } = composed(withBubble(explainIdx[0]!, { hide: true }));
+    expect(r.ops.filter((o) => o.op === 'op:overlay.addVideo').length).toBe(explainIdx.length - 1);
+  });
+  it('hideMs: the bubble is split around the marked stretch (each remaining part >= 300 ms), trimmed to its own moment of the cut', () => {
+    const { r } = composed(withBubble(explainIdx[0]!, { hideMs: [[1000, 2000]] }));
+    const scene = r.scenes[explainIdx[0]!]!;
+    const parts = r.ops.filter((o) => o.op === 'op:overlay.addVideo').map((o) => args(o)).filter((a) => a.atMs >= scene.startMs && a.atMs < scene.startMs + scene.durationMs);
+    expect(parts.map((a) => [a.atMs - scene.startMs, a.atMs - scene.startMs + a.durationMs])).toEqual([[0, 1000], [2000, scene.durationMs]]);
+    expect(parts[1]!.trimBeforeMs - parts[0]!.trimBeforeMs).toBe(2000);
   });
 });
