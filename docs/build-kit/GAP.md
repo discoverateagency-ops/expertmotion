@@ -73,3 +73,22 @@ The real Reels 42 / 44 / 46 camera + recorder files are needed for M3, M5, M7–
 - **Q2 composer instead of generated Remotion code** (see §1). Recommendation: yes (ADR-001 and the Remotion licence).
 - **Q3 handle** in the channel profile: `@septianusanggaw` or `@septianusangga.id`.
 - **Q4 real Reels files**: where are the Reels 42 / 44 / 46 camera + recorder files for the end-to-end milestones?
+
+## 6. Decisions and status (2026-11-03 / 04)
+
+Operator answers: **Q1** port to TypeScript (done, exact parity); **Q2** composer, not generated code; **Q3** the handle is a per-Creator channel-profile value (Expertmotion is sold to many creators); the Experthinker sample profile uses `@septianusanggaw` (the posters of Reels 18–46); **Q4** the raw Reels files will be placed in `Feature\reels-raw`.
+
+| # | Status | Evidence |
+| --- | --- | --- |
+| M1 | **done** (toolkit): `packages/models/src/analysis/emkit.ts` + `emkit-retakes.ts`; ffmpeg / whisper / Chrome are already bundled and checked by the Service | `emkit-golden.test.ts` 13/13: test_emkit.py's checks + exact parity with `tests/parity.json` / `parity-retakes.json` (every sync window, every phrase of 3 modes, 102 words, every cut edge, the listening map, MFCC / DTW groups) |
+| M2 | partial: 9:16 / 30 fps Reels projects and the channel profile existed (ADR-039); the kit's JSON profile can be imported (.json); gates are stored with the analysis (`gates`), not yet as `report/gates.json` | `footage-prep.test.ts` gate assertions |
+| M3 | **done** in the prep: emkit sync + gate (EM-1500), the kit's voice chain, audio from the ORIGINAL file (the playable AAC copy shifted times by ~25 ms) | `footage-prep.test.ts`, `measure-tools.test.ts`; Reels 44 offset from the real file pending (Q4) |
+| M4 | **done**: coarse / fine phrases (edges from fine spans), 0.5 s lead-in listening pieces, retakes tool; the two-model pass is a prompt rule (the second model is not run automatically) | emkit tests; Reels 46 24 coarse phrases |
+| M5 | **done** for the gates: `media.align` (+ ratecheck), `media.cutcheck`, `media.levels`, `media.retakes` for both agents; the prep runs cutcheck + align + ratecheck on its own cuts; the LLM picks / fixes takes from the measured table (prompt 1.10.0) | `measure-tools.test.ts`: Reels 44 words ≤ 15 ms, the buggy list flagged at 1.91×, cut inside speech caught |
+| M6 | prompt rules (opened and dated sources, verdict table, ilustrasi card, Indonesia rule); no separate evidence engine | prompt set 1.10.0 tests |
+| M7 | composer: four-level zoom cycle, bubble `hide` / `hideMs` (F3); already there: one voice layer per cut with 2-frame fades, cue words searched inside their own cut with fallback, solid scene backdrop under explain graphics (F2 cannot happen), safe area 110–1250, music 0.3 ×1.5, SFX on words; **not built**: graphic push-in 1.00→1.05 (needs a group transform in the Composition Model) | `reels-composer.test.ts` 28/28 |
+| M8 | `composition.frames {review: scenes | boundaries}` computes the kit frame set (paged); the Editor's look-and-fix loop uses it (prompt) | `preview-frames.test.ts` |
+| M9 | `media.frames {face: true}`: 400 px face crops at 3 / s over the hook; the vision judgement is the model's (prompt) | `footage-prep.test.ts` |
+| M10 | existing: preview / final buttons, CREDITS.txt, timestamp → playhead; not built: md5-twice delivery check | — |
+
+Open before the blind Reels 42 rebuild (acceptance §10.2): the raw Reels 42 / 44 / 46 files (Q4), a provider key on this PC for a live agent run, and the QA PRD text (the artifact link is not shared with this account).
