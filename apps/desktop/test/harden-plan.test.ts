@@ -10,7 +10,7 @@ describe('harden pipeline planning (hardening items 1–4)', () => {
   it('on Windows runs bytecode for both service and main, then obfuscation, encryption, integrity last', () => {
     const steps = planHardening({ bytecode: true, obfuscate: true, encryptPrompts: true, integrity: true, isWindows: true });
     const ids = steps.map((s) => s.id);
-    expect(ids).toEqual(['bytecode:service', 'bytecode:main', 'obfuscate:editor', 'obfuscate:engine', 'encrypt:prompts', 'integrity:manifest']);
+    expect(ids).toEqual(['encrypt:prompts', 'bytecode:service', 'bytecode:main', 'obfuscate:editor', 'obfuscate:engine', 'integrity:manifest']);
     expect(steps.every((s) => !s.skipped)).toBe(true);
     expect(ids.indexOf('integrity:manifest')).toBe(ids.length - 1);
   });

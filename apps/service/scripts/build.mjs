@@ -76,6 +76,10 @@ if (manifestKeyHex) console.log('manifest public key M1 injected from EM_MANIFES
 await build({
   entryPoints: ['src/main.ts'], bundle: true, platform: 'node', target: 'node22', format: 'cjs', outfile: process.env.EM_SERVICE_OUTFILE || 'dist/service.cjs', // EM_SERVICE_OUTFILE: e2e TEST builds outside dist/
   external: ['better-sqlite3-multiple-ciphers', '@remotion/renderer', '@remotion/compositor-*', 'systeminformation', 'electron'],
+  // The release service runs as V8 bytecode (bytenode, vm.Script), which has no dynamic import callback: every `import()`
+  // (Remotion renderer for renders / screenshots / frames, systeminformation, node:dns) threw ERR_VM_DYNAMIC_IMPORT_CALLBACK_MISSING
+  // in the first Windows build (2026-11-03). The externals are CommonJS, so `import()` becomes `require()`.
+  supported: { 'dynamic-import': false },
   conditions: ['source'], sourcemap: false, minify: process.env.EM_MINIFY !== '0', legalComments: 'none',
   define: { 'import.meta.url': '__em_import_meta_url', EM_BUILD_DATE: JSON.stringify(process.env.EM_BUILD_DATE ?? new Date().toISOString().slice(0, 10)), __EM_PROMPT_HALF_A__: JSON.stringify(halfA), __EM_MODEL_CDN_URL__: JSON.stringify(modelCdnUrl), __EM_LICENSE_PUBLIC_KEY_A1_HEX__: JSON.stringify(licenceKeyHex), __EM_MANIFEST_PUBLIC_KEY_M1_HEX__: JSON.stringify(manifestKeyHex),
     // Release builds: the dev-only agent call dump (src/s3/agent-dump.ts) and provider stub (src/s3/dev-provider-stub.ts) can never switch on.

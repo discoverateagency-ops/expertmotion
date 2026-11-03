@@ -62,6 +62,11 @@ export function planHardening(flags: HardenFlags): HardenStep[] {
       ? { id, description, skipped: false }
       : { id, description, skipped: true, skipReason: 'bytecode must be compiled with the pinned Electron on the Windows build machine (POC-006)' };
 
+  // First: the check reads the plain service.cjs / main.cjs, which the bytecode steps replace by .jsc loaders (on Windows the
+  // check ran after them and always failed: "main.cjs does not carry this build's prompt key half").
+  if (flags.encryptPrompts) {
+    steps.push({ id: 'encrypt:prompts', description: 'Verify the prompts ship AES-256-GCM encrypted (assets.enc); key split between the service and Shell builds', skipped: false });
+  }
   if (flags.bytecode) {
     // Service first (utilityProcess context), then main (browser-process context): different V8 snapshots.
     steps.push(winOnly('bytecode:service', 'Compile service.cjs → service.jsc (+ loader) with bytenode compileElectronCode'));
@@ -70,9 +75,6 @@ export function planHardening(flags: HardenFlags): HardenStep[] {
   if (flags.obfuscate) {
     steps.push({ id: 'obfuscate:editor', description: 'Obfuscate apps/ui/dist/*.js (debugProtection on)', skipped: false });
     steps.push({ id: 'obfuscate:engine', description: 'Obfuscate resources/engine/bundle/*.js (debugProtection off, headless)', skipped: false });
-  }
-  if (flags.encryptPrompts) {
-    steps.push({ id: 'encrypt:prompts', description: 'Verify the prompts ship AES-256-GCM encrypted (assets.enc); key split between the service and Shell builds', skipped: false });
   }
   if (flags.integrity) {
     // Must run last so it hashes the final .jsc and obfuscated bundles.

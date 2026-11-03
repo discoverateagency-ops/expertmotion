@@ -17,6 +17,9 @@
     "pack:mac": "electron-builder --mac --config electron-builder.config.cjs --publish never"
   },
   "dependencies": {
+    "react": "19.3.0",
+    "react-dom": "19.3.0",
+    "bytenode": "2.0.0",
     "electron-updater": "6.8.11",
     "@expertmotion/shared": "0.0.0",
     "better-sqlite3-multiple-ciphers": "13.0.3",
@@ -29,7 +32,6 @@
     "electron": "45.0.0",
     "electron-builder": "26.18.0",
     "esbuild": "0.25.12",
-    "javascript-obfuscator": "5.9.0",
-    "bytenode": "2.0.0"
+    "javascript-obfuscator": "5.9.0"
   }
 }

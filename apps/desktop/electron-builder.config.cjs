@@ -158,7 +158,9 @@ const config = {
   },
   dmg: { sign: false },
 
-  publish: [{ provider: 'generic', url: process.env.EM_FEED_URL || 'https://updates.expertmotion.example/win' }],
+  // Windows publishes only with the Operator's feed (release-check requires it for a release). A test build without one writes
+  // no app-update.yml, so the Shell logs "updates disabled" instead of EM-8101 against a placeholder host (2026-11-03).
+  publish: feed('EM_FEED_URL', null),
 };
 
 module.exports = config;

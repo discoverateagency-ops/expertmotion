@@ -86,7 +86,9 @@ for (const step of steps) {
       const isMain = step.id === 'bytecode:main';
       const srcFile = isMain ? join(root, 'dist/main.cjs') : join(root, 'dist/service/service.cjs');
       const outFile = srcFile.replace(/\.cjs$/, '.jsc');
-      const code = readFileSync(srcFile, 'utf8');
+      // bytenode's .jsc loader calls the compiled script as a CommonJS wrapper (exports, require, module, __filename, __dirname);
+      // raw code compiled without it threw "module is not defined" at the first launch (first real Windows build, 2026-11-03).
+      const code = (await import('node:module')).default.wrap(readFileSync(srcFile, 'utf8'));
       const compiled = isMain
         ? await bytenode.compileElectronMainCode(code, { electronPath: process.env.EM_ELECTRON_PATH })
         : await bytenode.compileElectronCode(code, { electronPath: process.env.EM_ELECTRON_PATH });

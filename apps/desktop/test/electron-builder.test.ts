@@ -42,7 +42,18 @@ describe('electron-builder config (DEPLOYMENT §3)', () => {
 
   it('verifies update code signature and ships a signed feed (SEC-091)', () => {
     expect(config.win.verifyUpdateCodeSignature).toBe(true);
-    expect(config.publish[0].provider).toBe('generic');
+    // The feed is published only when the Operator sets EM_FEED_URL (release-check requires it); a test build has none.
+    if (!process.env.EM_FEED_URL) expect(config.publish ?? null).toBeNull();
+    const prev = process.env.EM_FEED_URL;
+    process.env.EM_FEED_URL = 'https://updates.example.org/win';
+    try {
+      const fresh = require.cache[require.resolve('../electron-builder.config.cjs')]; if (fresh) delete require.cache[fresh.id];
+      const withFeed = require('../electron-builder.config.cjs') as Record<string, any>;
+      expect(withFeed.publish[0]).toEqual({ provider: 'generic', url: 'https://updates.example.org/win' });
+    } finally {
+      if (prev === undefined) delete process.env.EM_FEED_URL; else process.env.EM_FEED_URL = prev;
+      const c = require.cache[require.resolve('../electron-builder.config.cjs')]; if (c) delete require.cache[c.id];
+    }
   });
 
   it('Linux: AppImage + deb x64, icon set, desktop entry, deb dependencies incl. libgomp1 and libsecret (DEPLOYMENT §17)', () => {
