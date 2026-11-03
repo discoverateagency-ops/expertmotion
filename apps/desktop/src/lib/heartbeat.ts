@@ -59,6 +59,8 @@ export interface WatchState {
   stalled: StallKind | null;
   stalledSince: number | null;
   askedAt: number | null;
+  /** When the watchdog last ticked (EM-8012 sleep / resume guard); absent in states built before the guard. */
+  lastTickAt?: number | null;
 }
 export const initialWatchState: WatchState = {
   loadStartedAt: null, firstPaintAt: null, mountedAt: null, lastBeatAt: null, lastFramedAt: null, lastVisible: true, graceUntil: 0, stalled: null, stalledSince: null, askedAt: null,
@@ -82,8 +84,25 @@ export function onBeat(s: WatchState, b: Beat, now: number): WatchState {
 export interface WindowFacts { visible: boolean; minimized: boolean; focused: boolean; dialogOpen: boolean }
 export type WatchDecision = { action: 'none' } | { action: 'ask'; kind: StallKind; stalledMs: number } | { action: 'recovered'; kind: StallKind; stalledMs: number };
 
+/**
+ * QA 2026-10-31 (shell log: EM-8012 `no-heartbeat` with `stalledMs 0` after 2 567 s, "display responsive again" 3 s later):
+ * when the laptop sleeps (or the whole machine stalls) the main process does not tick either, so the first tick after the wake
+ * saw a beat older than HEARTBEAT_STALL_MS and asked "not responding" although the page was fine. A tick that comes more than
+ * TICK_GAP_MS after the previous one (and the OS resume / unlock events, `onSystemResume`) starts a fresh grace period instead.
+ */
+export const TICK_GAP_MS = 5_000;
+export function onSystemResume(s: WatchState, now: number): WatchState {
+  return { ...s, graceUntil: Math.max(s.graceUntil, now + HEARTBEAT_STALL_MS), lastTickAt: now };
+}
+
 /** The 1 s tick. Returns the new state and what main should do. */
 export function onTick(s: WatchState, w: WindowFacts, now: number): { state: WatchState; decision: WatchDecision } {
+  const gap = typeof s.lastTickAt === 'number' ? now - s.lastTickAt : 0;
+  if (gap > TICK_GAP_MS) return { state: onSystemResume(s, now), decision: { action: 'none' } };
+  const r = tickCore(s, w, now);
+  return { state: { ...r.state, lastTickAt: now }, decision: r.decision };
+}
+function tickCore(s: WatchState, w: WindowFacts, now: number): { state: WatchState; decision: WatchDecision } {
   const none = { action: 'none' } as const;
   if (s.loadStartedAt === null) return { state: s, decision: none };
   // Hidden time never counts: minimized, not visible, or (page last said hidden and the window is not focused: occluded).

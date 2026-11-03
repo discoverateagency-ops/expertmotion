@@ -10,7 +10,7 @@ import {
   onChildProcessGone, parseGraphicsState, parseSessionMarker, runningMarker, SAFE_GRAPHICS_SWITCH, SAFE_MODE_MS, safeModeChoice, safeModeDialog, type GraphicsState,
 } from '../src/lib/graphics-mode.js';
 import {
-  displayStallDialog, FIRST_PAINT_TIMEOUT_MS, HEARTBEAT_STALL_MS, initialWatchState, onBeat, onLoadStart, onSignal, onTick, parseBeat, parseSignal, REASK_AFTER_MS, stallChoice,
+  displayStallDialog, FIRST_PAINT_TIMEOUT_MS, HEARTBEAT_STALL_MS, initialWatchState, onBeat, onLoadStart, onSignal, onSystemResume, onTick, parseBeat, parseSignal, REASK_AFTER_MS, stallChoice,
   type WatchState, type WindowFacts,
 } from '../src/lib/heartbeat.js';
 import {
@@ -124,6 +124,24 @@ describe('heartbeat watchdog (FR-198)', () => {
 
   it('healthy beats with frames never ask', () => {
     expect(drive(painted(0), 1000, 120_000).decisions).toEqual([]);
+  });
+
+  it('EM-8012 QA 2026-10-31: sleep (no ticks, no beats for 40 min) then wake → no false ask; a real hang after the wake still asks', () => {
+    let { s } = drive(painted(0), 1000, 30_000);
+    const wake = 30_000 + 40 * 60_000;                                   // the main process did not tick while the laptop slept
+    let r = drive(s, wake, wake + 8_000, { beat: false });               // the page needs a moment to beat again
+    expect(r.decisions).toEqual([]);
+    r = drive(r.s, wake + 9_000, wake + 60_000);                         // beats resume: nothing to report
+    expect(r.decisions).toEqual([]);
+    const hung = drive(r.s, wake + 61_000, wake + 90_000, { beat: false });
+    expect(hung.decisions[0]?.d).toMatchObject({ action: 'ask', kind: 'no-heartbeat' });
+  });
+
+  it('OS resume / unlock gives a fresh grace period', () => {
+    const { s } = drive(painted(0), 1000, 20_000);
+    const after = onSystemResume(s, 21_000);
+    expect(after.graceUntil).toBe(21_000 + HEARTBEAT_STALL_MS);
+    expect(drive(after, 22_000, 21_000 + HEARTBEAT_STALL_MS, { beat: false }).decisions).toEqual([]);
   });
 
   it('no heartbeat for > 10 s while visible → one ask, re-ask after 60 s, recovered when beats return', () => {

@@ -64,7 +64,7 @@ import {
   parseSessionMarker, runningMarker, safeModeChoice, safeModeDialog, type GpuCrashState, type GraphicsState, type SafeModeReason, type SessionMarker, type StartupDecision,
 } from './lib/graphics-mode.js';
 import {
-  displayStallDialog, HEARTBEAT_STALL_MS, initialWatchState, onBeat, onLoadStart, onSignal, onTick, parseBeat, parseSignal, stallChoice, WATCHDOG_TICK_MS, type StallKind, type WatchState,
+  displayStallDialog, HEARTBEAT_STALL_MS, initialWatchState, onBeat, onLoadStart, onSignal, onSystemResume, onTick, parseBeat, parseSignal, stallChoice, WATCHDOG_TICK_MS, type StallKind, type WatchState,
 } from './lib/heartbeat.js';
 import { buildReportEntries, createZip, DIAGNOSTICS_SWITCH, gpuLogFields, readSmallJson, reportFileName, summarizeGpuInfo } from './lib/diagnostic-report.js';
 import { createDebounce, recoveryKey, reportFailedDialog, reportSavedDialog, trayItems, type RecoveryAction, type TrayAction } from './lib/escape-hatches.js';
@@ -1208,6 +1208,8 @@ function boot(): void {
     // Edit roles + the hidden recovery menu (window-chrome.ts; FR-199 Ctrl+R / F5 / Ctrl+Shift+L)
     Menu.setApplicationMenu(Menu.buildFromTemplate(appMenuTemplate(process.platform, { reload: () => runRecovery('reload', 'menu'), openLogs: () => runRecovery('open-logs', 'menu') })));
     powerMonitor.on('shutdown', () => { logLine('info', 'system shutdown'); markSessionClean(); });   // Linux / macOS (Windows: session-end)
+    // EM-8012 (QA 2026-10-31): after sleep / lock the page had no chance to beat; start a grace period instead of a false stall.
+    for (const ev of ['resume', 'unlock-screen'] as const) powerMonitor.on(ev as 'resume', () => { logLine('info', 'system ' + ev); watch = onSystemResume(watch, Date.now()); });
     setTimeout(() => maybeLogPhases(true), 90_000).unref();
     void logGpuInfo();
     hardenSession();
