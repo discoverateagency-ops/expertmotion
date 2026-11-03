@@ -10,3 +10,4 @@ export * from './word-timing.js';
 export * from './loudness.js';
 export * from './sfx.js';
 export * from './orientation.js';
+export * from './emkit.js';

@@ -1,0 +1,28 @@
+{
+  "_about": "Standing rules for the Experthinker channel. Both Expertmotion agents load this before every brief. The brief adds to it; it never silently overrides it. Values from Reels 22-46 (Oct-Nov 2026).",
+  "owner": "Septianus Angga (Experthinker)",
+  "handle": "@septianusanggaw",
+  "_handle_note": "OPEN QUESTION: Reels 18-46 posters show @septianusanggaw; the project notes say @septianusangga.id. The user must set one value here.",
+  "format": {"width": 1080, "height": 1920, "fps": 30, "video_codec": "h264", "audio_codec": "aac", "max_seconds": 59.9, "target_seconds": [52, 58]},
+  "language_on_screen": "id",
+  "structure": ["hook: a tension or contradiction", "optional silent source-clip card", "explanation, one scene per line", "reflective closing question (no preachy verdict)", "optional spoken CTA line", "silent class poster"],
+  "evidence": {
+    "every_number_needs": ["source publisher", "publication date", "date checked"],
+    "tags": {"OPINI": "opinion, prediction or framing", "ilustrasi": "a drawing standing in for something real", "klaim": "a company's own claim", "perkiraan": "an estimate or a secondary-source number"},
+    "indonesia": "never add data about Indonesia that the script does not ask for, and never without a source",
+    "source_clips": "YouTube cannot be downloaded: unless the user uploads the clip, use a silent drawn card 2.8-3.5 s labelled ilustrasi; never a fake screenshot"
+  },
+  "takes": {"rule": "last clean complete take of each line", "cut_pad_before_s": 0.12, "cut_pad_after_s": 0.15, "max_pause_inside_line_s": 0.3, "never_speed_up_voice": true},
+  "layout": {
+    "title_band": [40, 200], "graphics_band": [110, 1250], "source_tag_y": 1285,
+    "subtitles": {"top": 1455, "font_px": 68, "font": "Poppins", "page_ms": 900, "active_color": "#FFD43B", "safe_color": "#2EE89B", "danger_color": "#FF4D5E"},
+    "bubble": {"diameter": 260, "ring_px": 6, "ring_color": "#FFD43B", "top": 1640, "default_face": [520, 610, 0.62], "hide_when": "speaker looks down/away or eyes closed"},
+    "min_gap_between_text_px": 24,
+    "cover_safe_band": [285, 1635]
+  },
+  "motion": {"on_camera_zoom_levels": [[1.12, 1.2], [1.28, 1.36], [1.12, 1.19], [1.28, 1.35]], "zoom_pop": 0.10, "graphic_push_in": [1.0, 1.05], "graphic_snap": 0.05, "panel_out_frames": 8, "continuous_backdrop_under_graphics": true},
+  "audio": {"voice_lufs": -16, "voice_true_peak": -1.5, "cut_fade_frames": 2, "music_volume": 0.3, "music_lift_over_silent_cards": 1.5, "music_fade_in_s": 0.5, "music_fade_out_s": 2.5, "music_license": "CC0 only", "music_default": "Kuia by cinameng (OpenGameArt, CC0)", "sfx_volume": 0.55, "sfx": ["whoosh", "pop", "click", "tick", "ding", "rise"], "sfx_lead_frames": [2, 4]},
+  "ending": {"poster": "user's class poster, unchanged, QR must decode", "poster_seconds": [3.0, 3.5], "silent": true},
+  "cover": {"hook_words": ["GILA!", "GOKIL!", "AWAS!", "HOROR!", "KEREN!", "WAJIB TAHU!", "PENTING!", "SEREM!", "NGERI!"], "face": "both eyes open, looking at the camera, judged from face crops", "numbers": "only sourced numbers that are in the video"},
+  "workflow": ["PRD first; tell the user it is ready and stop", "one action per stage: prep, preview, final", "fix by timestamp; re-run the edit gates and the stills review after every fix", "final render only after the user approves the preview"]
+}

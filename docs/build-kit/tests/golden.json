@@ -1,0 +1,266 @@
+{
+ "_about": "Measured on the real recordings (Reels 42 approved 30 Oct 2026, Reels 44 approved 31 Oct 2026, Reels 46 analysed 3 Nov 2026). Times in recorder seconds.",
+ "reels42": {
+  "offset": 3.536,
+  "strict_phrases_8_to_121s": 22,
+  "output_frames": 1736,
+  "output_seconds": 57.87
+ },
+ "reels44": {
+  "offset": 3.938,
+  "output_frames_final": 1735,
+  "syllable_overrides": {
+   "5": 2,
+   "ai": 2,
+   "dm": 2,
+   "operasionalnya": 7,
+   "kalian": 3,
+   "bikin": 2,
+   "ya": 1,
+   "yang": 1
+  },
+  "cuts_final": [
+   {
+    "id": "hook",
+    "from": 13.88,
+    "to": 14.45
+   },
+   {
+    "id": "hook",
+    "from": 15.35,
+    "to": 23.39
+   },
+   {
+    "id": "judul",
+    "from": 34.55,
+    "to": 37.46
+   },
+   {
+    "id": "judul",
+    "from": 37.74,
+    "to": 40.74
+   },
+   {
+    "id": "bangun",
+    "from": 44.9,
+    "to": 50.27
+   },
+   {
+    "id": "beban",
+    "from": 69.1,
+    "to": 77.63
+   },
+   {
+    "id": "tiga",
+    "from": 85.19,
+    "to": 93.43
+   },
+   {
+    "id": "modern",
+    "from": 118.81,
+    "to": 125.04
+   },
+   {
+    "id": "tanya",
+    "from": 125.04,
+    "to": 126.7
+   },
+   {
+    "id": "tanya",
+    "from": 128.74,
+    "to": 131.72
+   },
+   {
+    "id": "cta",
+    "from": 136.04,
+    "to": 139.58
+   }
+  ],
+  "align_pieces_final": [
+   {
+    "text": "Bikin",
+    "from": 13.88,
+    "to": 14.45
+   },
+   {
+    "text": "gedung data center AI itu sangat cepat,",
+    "from": 15.35,
+    "to": 18.14
+   },
+   {
+    "text": "tapi kenapa menyambungkannya ke kabel listrik",
+    "from": 18.14,
+    "to": 21.34
+   },
+   {
+    "text": "bisa nunggu sampai 5 tahun?",
+    "from": 21.34,
+    "to": 23.39
+   },
+   {
+    "text": "Inilah masalah tersembunyi yang jarang dibahas:",
+    "from": 34.55,
+    "to": 37.46
+   },
+   {
+    "text": "krisis jaringan listrik atau power grid bottleneck!",
+    "from": 37.74,
+    "to": 40.74
+   },
+   {
+    "text": "Membangun server AI memang bisa selesai dalam hitungan bulan,",
+    "from": 44.9,
+    "to": 49.22
+   },
+   {
+    "text": "tapi gardu",
+    "from": 49.22,
+    "to": 50.27
+   },
+   {
+    "text": "dan jaringan transmisi listrik lama tidak sanggup menampung lonjakan",
+    "from": 69.1,
+    "to": 74.06
+   },
+   {
+    "text": "beban daya yang tiba-tiba atau dadakan.",
+    "from": 74.06,
+    "to": 77.63
+   },
+   {
+    "text": "Tiga perempat data center baru terhambat operasionalnya",
+    "from": 85.19,
+    "to": 88.99
+   },
+   {
+    "text": "hanya karena menunggu giliran sambungan listrik dari pemerintah.",
+    "from": 88.99,
+    "to": 93.43
+   },
+   {
+    "text": "Tanpa modernisasi jaringan transmisi daya,",
+    "from": 118.81,
+    "to": 122.05
+   },
+   {
+    "text": "krisis energi AI bakal makin parah.",
+    "from": 122.05,
+    "to": 125.04
+   },
+   {
+    "text": "Gimana menurut kalian",
+    "from": 125.04,
+    "to": 126.7
+   },
+   {
+    "text": "solusi mengatasi masalah ini?",
+    "from": 128.74,
+    "to": 131.72
+   },
+   {
+    "text": "Dan kalau kalian butuh solusi data center, bisa DM aku ya.",
+    "from": 136.04,
+    "to": 139.58
+   }
+  ],
+  "align_pieces_buggy": [
+   {
+    "text": "Bikin",
+    "from": 13.88,
+    "to": 14.45
+   },
+   {
+    "text": "gedung data center AI itu sangat cepat,",
+    "from": 15.35,
+    "to": 18.14
+   },
+   {
+    "text": "tapi kenapa menyambungkannya ke kabel listrik",
+    "from": 18.14,
+    "to": 21.34
+   },
+   {
+    "text": "bisa nunggu sampai 5 tahun?",
+    "from": 21.34,
+    "to": 23.39
+   },
+   {
+    "text": "Inilah masalah tersembunyi yang jarang dibahas:",
+    "from": 34.55,
+    "to": 37.46
+   },
+   {
+    "text": "krisis jaringan listrik atau power grid bottleneck!",
+    "from": 37.74,
+    "to": 40.74
+   },
+   {
+    "text": "Membangun server AI memang bisa selesai dalam hitungan bulan,",
+    "from": 44.9,
+    "to": 49.22
+   },
+   {
+    "text": "tapi gardu",
+    "from": 49.22,
+    "to": 50.27
+   },
+   {
+    "text": "dan jaringan transmisi listrik lama tidak sanggup menampung lonjakan",
+    "from": 69.1,
+    "to": 74.06
+   },
+   {
+    "text": "beban daya yang tiba-tiba atau dadakan.",
+    "from": 74.06,
+    "to": 77.63
+   },
+   {
+    "text": "Tiga perempat data center baru terhambat operasionalnya",
+    "from": 85.19,
+    "to": 88.99
+   },
+   {
+    "text": "hanya karena menunggu giliran sambungan listrik dari pemerintah.",
+    "from": 88.99,
+    "to": 93.43
+   },
+   {
+    "text": "Tanpa modernisasi",
+    "from": 117.11,
+    "to": 118.47
+   },
+   {
+    "text": "jaringan transmisi daya,",
+    "from": 118.81,
+    "to": 122.05
+   },
+   {
+    "text": "krisis energi AI bakal makin parah.",
+    "from": 122.05,
+    "to": 125.04
+   },
+   {
+    "text": "Gimana menurut kalian",
+    "from": 125.04,
+    "to": 126.7
+   },
+   {
+    "text": "solusi mengatasi masalah ini?",
+    "from": 128.74,
+    "to": 131.72
+   },
+   {
+    "text": "Dan kalau kalian butuh solusi data center, bisa DM aku ya.",
+    "from": 136.04,
+    "to": 139.58
+   }
+  ],
+  "cutcheck_speech_edges_allowed": [
+   139.58
+  ]
+ },
+ "reels46": {
+  "offset": 8.476,
+  "coarse_phrases": 24
+ }
+}
