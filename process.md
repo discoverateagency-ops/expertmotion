@@ -29,6 +29,11 @@ eels-raw` → Reels 44 prep + blind Reels 42 rebuild.
 
 ---
 
+## 2026-11-04 — Entry 45: manual QA tutorial (Indonesian) for the build-kit installer
+
+- `docs/qa/Panduan-QA-Manual.html` (copy in `…\Expertmotion\QA\`, published as a private artifact for the Operator): setup (installer, licence, provider key, whisper medium + small, channel profile import), the QA 02-Nov regressions, the Reels flow with copy-ready Diskusi / Editor prompts and the expected / failing result of each step, fixes by timestamp, export files (`-CREDITS.txt`, `-QA.json`), negative tests (wrong file pair EM-1500, YouTube clip → ilustrasi card, no unsourced Indonesia data), a sellable-video rubric (blockers / important / normal), and how to report (Feedback folder per date, Diagnostik, logs).
+- The expected agent behaviour in it follows prompt set 1.10.0; it has not been run with a live model on this PC (no provider key) — the QA run is that verification.
+
 ## 2026-11-04 — Entry 44: every buildable gap of the build kit closed; media tests run on Windows; installer with the build kit
 
 - **Request**: "lanjutkan dari LANJUTKAN.md sampai selesai tanpa kesalahan" + "cek semua gap dan selesaikan". `Feature\reels-raw` is still absent (searched the profile and other drives: no raw Reels files on this PC), so the end-to-end milestones stay blocked on that input; everything else was closed.

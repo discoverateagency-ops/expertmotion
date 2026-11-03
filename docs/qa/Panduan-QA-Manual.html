@@ -1,0 +1,407 @@
+<title>Panduan QA Manual Expertmotion</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wght@12..96,600;12..96,800&family=Source+Sans+3:wght@400;600;700&family=JetBrains+Mono:wght@400;600&display=swap">
+<style>
+/* Layout: a single reading column with a sticky section index on wide screens; every test is a numbered step card with a checkbox. */
+:root {
+  --bg: #F6F5F2; --panel: #FFFFFF; --ink: #1C1E24; --ink-2: #4A4F5C; --line: #DEDBD3;
+  --accent: #D9702B; --accent-ink: #FFFFFF; --ok: #2F8F5B; --warn: #B7791F; --bad: #C2413B;
+  --code-bg: #EFEDE7; --mark: #FFF1D6;
+  --f-display: "Bricolage Grotesque", "Segoe UI", system-ui, sans-serif;
+  --f-body: "Source Sans 3", "Segoe UI", system-ui, sans-serif;
+  --f-mono: "JetBrains Mono", Consolas, "Courier New", monospace;
+}
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) {
+  --bg: #15161A; --panel: #1D1F25; --ink: #ECEDEF; --ink-2: #A9AEB9; --line: #30333B;
+  --accent: #F0954F; --accent-ink: #1A1206; --ok: #5BC48A; --warn: #E3B04B; --bad: #F07A72;
+  --code-bg: #24262D; --mark: #3A2E17; color-scheme: dark } }
+:root[data-theme="dark"] {
+  --bg: #15161A; --panel: #1D1F25; --ink: #ECEDEF; --ink-2: #A9AEB9; --line: #30333B;
+  --accent: #F0954F; --accent-ink: #1A1206; --ok: #5BC48A; --warn: #E3B04B; --bad: #F07A72;
+  --code-bg: #24262D; --mark: #3A2E17; color-scheme: dark }
+* { box-sizing: border-box; }
+body { background: var(--bg); color: var(--ink); font: 17px/1.6 var(--f-body); }
+.wrap { max-width: 1120px; margin: 0 auto; padding-block: 32px 64px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); display: grid; grid-template-columns: 230px minmax(0, 1fr); gap: 40px; }
+@media (max-width: 860px) { .wrap { grid-template-columns: minmax(0, 1fr); } nav.index { position: static !important; } }
+nav.index { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 24px); align-self: start; font-size: 15px; }
+nav.index b { font-family: var(--f-display); font-size: 13px; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+nav.index ol { margin: 8px 0 0; padding-left: 20px; display: grid; gap: 4px; }
+nav.index a { color: var(--ink); text-decoration: none; }
+nav.index a:hover, nav.index a:focus-visible { color: var(--accent); text-decoration: underline; }
+.progress { margin-top: 16px; font-size: 14px; color: var(--ink-2); }
+.bar { height: 6px; background: var(--line); border-radius: 3px; overflow: hidden; margin-top: 6px; }
+.bar i { display: block; height: 100%; width: 0; background: var(--ok); transition: width .3s; }
+main { min-width: 0; }
+header.top h1 { font: 800 clamp(30px, 5vw, 46px)/1.1 var(--f-display); margin: 0 0 10px; text-wrap: balance; }
+header.top p { margin: 0; color: var(--ink-2); max-width: 65ch; }
+.meta { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 14px; }
+.pill { font: 600 13px/1 var(--f-body); padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--ink-2); }
+h2 { font: 700 26px/1.2 var(--f-display); margin: 48px 0 6px; text-wrap: balance; scroll-margin-top: 20px; }
+h2 small { display: block; font: 600 13px/1.4 var(--f-body); letter-spacing: .08em; text-transform: uppercase; color: var(--accent); margin-bottom: 4px; }
+section > p.lead { color: var(--ink-2); margin: 0 0 16px; max-width: 70ch; }
+.step { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 16px 18px; margin: 12px 0; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 12px; }
+.step input[type=checkbox] { width: 20px; height: 20px; margin-top: 3px; accent-color: var(--ok); cursor: pointer; }
+.step h3 { font: 700 18px/1.35 var(--f-body); margin: 0 0 4px; }
+.step.done h3 { color: var(--ink-2); text-decoration: line-through; text-decoration-thickness: 1px; }
+.step p, .step li { margin: 4px 0; max-width: 72ch; }
+.step ul, .step ol { padding-left: 20px; margin: 6px 0; }
+.expect { border-left: 3px solid var(--ok); padding: 6px 12px; margin: 10px 0 2px; background: color-mix(in srgb, var(--ok) 8%, transparent); border-radius: 0 6px 6px 0; }
+.expect b, .fail b { font-size: 13px; letter-spacing: .06em; text-transform: uppercase; }
+.expect b { color: var(--ok); } .fail b { color: var(--bad); }
+.fail { border-left: 3px solid var(--bad); padding: 6px 12px; margin: 8px 0 2px; background: color-mix(in srgb, var(--bad) 7%, transparent); border-radius: 0 6px 6px 0; }
+.prompt { margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; }
+.prompt .head { display: flex; justify-content: space-between; align-items: center; gap: 8px; padding: 6px 10px; background: var(--code-bg); font: 600 13px/1.3 var(--f-body); color: var(--ink-2); }
+.prompt pre { margin: 0; padding: 12px 14px; white-space: pre-wrap; word-break: break-word; font: 14px/1.55 var(--f-mono); background: var(--panel); color: var(--ink); }
+button.copy { font: 600 13px/1 var(--f-body); border: 1px solid var(--line); background: var(--panel); color: var(--ink); padding: 6px 10px; border-radius: 6px; cursor: pointer; }
+button.copy:hover, button.copy:focus-visible { border-color: var(--accent); color: var(--accent); }
+code, kbd { font: 14px var(--f-mono); background: var(--code-bg); padding: 1px 5px; border-radius: 4px; }
+.table { overflow-x: auto; margin: 10px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--panel); }
+table { border-collapse: collapse; width: 100%; font-size: 15px; min-width: 560px; }
+th, td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--line); vertical-align: top; }
+th { font-weight: 700; background: var(--code-bg); }
+tr:last-child td { border-bottom: 0; }
+td.num { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note { background: var(--mark); border-radius: 8px; padding: 10px 14px; margin: 12px 0; max-width: 75ch; }
+.tag { display: inline-block; font: 700 12px/1 var(--f-body); padding: 4px 7px; border-radius: 4px; letter-spacing: .04em; }
+.t-blok { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.t-pent { background: color-mix(in srgb, var(--warn) 18%, transparent); color: var(--warn); }
+.t-biasa { background: var(--code-bg); color: var(--ink-2); }
+a { color: var(--accent); }
+.reset { margin-top: 10px; font: 600 13px var(--f-body); background: none; border: 0; color: var(--ink-2); text-decoration: underline; cursor: pointer; padding: 0; }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+@media (prefers-reduced-motion: reduce) { .bar i { transition: none; } }
+</style>
+
+<div class="wrap">
+  <nav class="index" aria-label="Isi panduan">
+    <b>Isi</b>
+    <ol>
+      <li><a href="#persiapan">Persiapan</a></li>
+      <li><a href="#regresi">Cek perbaikan QA 2 Nov</a></li>
+      <li><a href="#reels">Reels dari rekaman (build kit)</a></li>
+      <li><a href="#perbaikan">Perbaikan lewat chat</a></li>
+      <li><a href="#ekspor">Ekspor &amp; file hasil</a></li>
+      <li><a href="#negatif">Uji negatif</a></li>
+      <li><a href="#rubrik">Rubrik penilaian</a></li>
+      <li><a href="#laporan">Cara melapor</a></li>
+    </ol>
+    <div class="progress" aria-live="polite"><span id="progText">0 dari 0 langkah selesai</span><div class="bar"><i id="progBar"></i></div></div>
+    <button class="reset" id="resetBtn" type="button">Kosongkan centang</button>
+  </nav>
+
+  <main>
+    <header class="top">
+      <h1>Panduan QA manual Expertmotion</h1>
+      <p>Langkah demi langkah untuk tim QA: apa yang dipasang, prompt apa yang diketik di chat Diskusi dan Editor, apa hasil yang benar, dan kapan sebuah langkah dinyatakan gagal. Centang tiap langkah setelah selesai; centang tersimpan di browser Anda sendiri.</p>
+      <div class="meta">
+        <span class="pill">Installer: Expertmotion-Setup-2026-11-04-buildkit-win.exe</span>
+        <span class="pill">Prompt set 1.10.0</span>
+        <span class="pill">Format Reels 9:16 · 1080×1920 · 30 fps · &lt; 60 dtk</span>
+      </div>
+    </header>
+
+    <section id="persiapan">
+      <h2><small>Bagian 1</small>Persiapan</h2>
+      <p class="lead">Lakukan sekali per laptop QA. Tanpa langkah ini, fitur Reels dan agent tidak bisa diuji.</p>
+
+      <div class="step"><input type="checkbox" id="s-1-1" aria-label="Selesai: pasang installer"><div>
+        <h3>Pasang installer baru</h3>
+        <ol>
+          <li>Tutup Expertmotion lama sepenuhnya (cek ikon tray juga). Memasang saat aplikasi lama masih jalan membuat instalasi setengah jadi dan aplikasi langsung tertutup.</li>
+          <li>Jalankan <code>Expertmotion-Setup-2026-11-04-buildkit-win.exe</code>. Installer belum ditandatangani, jadi Windows SmartScreen akan bertanya; pilih <b>More info → Run anyway</b>.</li>
+          <li>Cocokkan hash file dengan <code>SHA256.txt</code> di folder Installer: <code>fd7268ff…772ea8fc</code>.</li>
+        </ol>
+        <div class="expect"><b>Benar bila</b> aplikasi terbuka ke layar lisensi atau proyek kosong dalam ±5 detik, tanpa jendela "Error".</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-1-2" aria-label="Selesai: aktivasi lisensi"><div>
+        <h3>Aktifkan lisensi</h3>
+        <ol>
+          <li>Salin <b>Machine Code</b> (<code>MC1-…</code>) dari layar lisensi.</li>
+          <li>Pemilik membuat key di aplikasi <b>Expertmotion License Admin</b> → Issue → tempel Machine Code → Generate → Copy.</li>
+          <li>Tempel key <code>EM1-…</code> di Expertmotion.</li>
+        </ol>
+        <div class="expect"><b>Benar bila</b> layar lisensi hilang dan Editor terbuka.</div>
+        <div class="fail"><b>Gagal bila</b> muncul EM-5006 (key salah) untuk key yang dibuat dari Machine Code laptop itu sendiri.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-1-3" aria-label="Selesai: penyedia AI"><div>
+        <h3>Hubungkan penyedia AI (API key)</h3>
+        <p>Penyedia AI → tambah koneksi Anthropic (disarankan: model Claude terbaru) → tempel API key → Test → Simpan. Pakai model yang sama untuk Diskusi dan Editor. Model harus bisa melihat gambar.</p>
+        <div class="expect"><b>Benar bila</b> Test menjawab hijau dan nama model tampil di kepala chat.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-1-4" aria-label="Selesai: unduh model"><div>
+        <h3>Unduh model lokal</h3>
+        <ul>
+          <li>Model Manager → <b>dua</b> ukuran model transkripsi (Whisper): <b>medium</b> dan <b>small</b>. Keduanya perlu agar potongan yang meragukan didengar ulang oleh model kedua.</li>
+          <li>Suara Indonesia (opsional, untuk video tanpa rekaman).</li>
+        </ul>
+        <div class="expect"><b>Benar bila</b> semua model berstatus "Terpasang". Unduhan yang terputus melanjutkan sendiri.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-1-5" aria-label="Selesai: profil kanal"><div>
+        <h3>Isi Profil kanal</h3>
+        <p>Pengaturan → <b>Profil kanal</b> → <b>Impor</b> → pilih <code>channel-profile.json</code> dari folder build kit (<code>Feature\expertmotion-build-kit\prompts\</code>). Ganti <code>"handle"</code> bila perlu, lalu Simpan.</p>
+        <div class="expect"><b>Benar bila</b> badge "Format 9:16" muncul di bawah teks profil.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-1-6" aria-label="Selesai: siapkan bahan uji"><div>
+        <h3>Siapkan bahan uji Reels</h3>
+        <p>Satu set per Reel (mis. Reels 44): rekaman recorder (<code>.m4a</code>), video kamera asli (<code>.MP4</code>, boleh miring), poster kelas (<code>.png</code>), dan naskah/brief (teks).</p>
+        <div class="note">Jangan ganti nama file asli. Nama dengan spasi (mis. <code>Reels 46 .m4a</code>) harus tetap bisa dipakai.</div>
+      </div></div>
+    </section>
+
+    <section id="regresi">
+      <h2><small>Bagian 2</small>Cek perbaikan QA 2 November</h2>
+      <p class="lead">Tiga masalah yang dilaporkan sebelumnya. Semua harus lolos.</p>
+
+      <div class="step"><input type="checkbox" id="s-2-1" aria-label="Selesai: layar tidak berkedip"><div>
+        <h3>Layar tidak pudar atau berkedip saat insert</h3>
+        <ol>
+          <li>Buat proyek baru, impor satu video dan satu audio.</li>
+          <li>Klik Insert pada video, lalu pada audio, sambil memperhatikan Player.</li>
+        </ol>
+        <div class="expect"><b>Benar bila</b> gambar terakhir tetap tampil; paling banyak muncul badge kecil "memuat" di pojok kanan atas bila lebih dari ½ detik.</div>
+        <div class="fail"><b>Gagal bila</b> seluruh Player menggelap atau berkedip berkali-kali.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-2-2" aria-label="Selesai: timeline tajam"><div>
+        <h3>Teks dan angka timeline tajam</h3>
+        <p>Lihat angka penggaris (0s, 10s, …) dan nama blok di Timeline, pada skala Windows 100% dan 125%.</p>
+        <div class="expect"><b>Benar bila</b> teks setajam teks menu aplikasi, tidak kabur atau berbayang.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-2-3" aria-label="Selesai: diskusi dengan web search"><div>
+        <h3>Diskusi dengan pencarian web tidak error</h3>
+        <p>Di tab <b>Diskusi</b>, pastikan tombol <b>Web</b> aktif, lalu kirim:</p>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Saya mau bikin video 1 menit tentang kenapa data center AI butuh listrik sangat besar. Cari 3 fakta terbaru dari internet lengkap dengan sumber dan tanggalnya, lalu usulkan struktur videonya.</pre></div>
+        <div class="expect"><b>Benar bila</b> jawaban berisi fakta dengan nama sumber dan tanggal; lalu kirim pertanyaan lanjutan apa saja, dan jawaban kedua juga datang.</div>
+        <div class="fail"><b>Gagal bila</b> muncul "Request refused by the provider" / EM-4105, atau tombol "Try again" gagal terus.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-2-4" aria-label="Selesai: sleep laptop"><div>
+        <h3>Laptop sleep tidak memunculkan "tidak merespons"</h3>
+        <p>Biarkan aplikasi terbuka, tutup layar laptop (sleep) 2 menit, buka lagi.</p>
+        <div class="expect"><b>Benar bila</b> tidak ada dialog "Jendela Expertmotion tidak merespons".</div>
+      </div></div>
+    </section>
+
+    <section id="reels">
+      <h2><small>Bagian 3</small>Reels dari rekaman sendiri</h2>
+      <p class="lead">Alur utama yang dijual: rekaman mentah → PRD → video jadi. Urutan prompt di bawah meniru cara kerja editor manusia: aplikasi mengukur, agent memutuskan, Anda menyetujui.</p>
+
+      <div class="step"><input type="checkbox" id="s-3-1" aria-label="Selesai: proyek reels"><div>
+        <h3>Buat proyek dan impor bahan</h3>
+        <p>File → Proyek baru (beri nama, mis. "Reels 44"). Impor rekaman recorder, video kamera, dan poster.</p>
+        <div class="expect"><b>Benar bila</b> ketiga aset berstatus siap (video besar butuh beberapa menit untuk dikonversi).</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-2" aria-label="Selesai: brief dan prep"><div>
+        <h3>Kirim brief ke Diskusi</h3>
+        <p>Tempel naskah Anda di tempat bertanda [NASKAH].</p>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Tolong buatkan Reels 9:16 di bawah 60 detik dari rekaman saya.
+- Suara: file recorder (.m4a). Video: file kamera (.MP4). Poster akhir: poster kelas (.png).
+- Naskah yang saya baca:
+[NASKAH]
+- Pakai take bersih terakhir untuk tiap baris, potong di bagian hening.
+- Cek semua fakta dan angka dengan sumber yang dibuka langsung, sertakan tanggal.
+- Buat PRD dulu, jangan langsung bikin videonya.</pre></div>
+        <div class="expect"><b>Benar bila</b> agent menjalankan <b>Siapkan rekaman</b> (kartu progres: membaca, menyelaraskan, master, frasa, mendengarkan, memilih take, timing). Bila video kamera miring, muncul 4 thumbnail rotasi untuk dipilih.</div>
+        <div class="fail"><b>Gagal bila</b> agent menebak offset atau waktu potongan tanpa menjalankan persiapan, atau proyek tetap 16:9.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-3" aria-label="Selesai: periksa PRD"><div>
+        <h3>Periksa PRD</h3>
+        <p>PRD harus diakhiri "PRD siap." dan berisi 7 bagian. Cek isinya:</p>
+        <ul>
+          <li><b>Cek fakta</b>: tiap angka punya penerbit, tanggal terbit, dan tanggal dicek. Klaim yang tidak didukung diberi tanda, bukan dibiarkan.</li>
+          <li><b>File mentah</b>: offset sinkron (detik), jumlah frasa, take yang dibuang beserta alasannya.</li>
+          <li><b>Tabel potongan</b>: id, waktu mulai–akhir rekaman, teks yang benar-benar diucapkan.</li>
+          <li>Total durasi (potongan + kartu hening + poster) di bawah 60 detik.</li>
+        </ul>
+        <p>Lalu minta bukti pengukurannya:</p>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Tunjukkan hasil pemeriksaan potongan: apakah semua tepi potongan ada di bagian hening, dan apakah ada potongan yang kecepatan bicaranya janggal? Sebutkan juga bagian mana yang harus saya dengar sendiri.</pre></div>
+        <div class="expect"><b>Benar bila</b> jawaban menyebut hasil cek tepi (ok / napas / ucapan) dan cek kecepatan bicara, plus daftar "dengar sekali" (sambungan dalam satu baris, tepi napas, kata yang diperdebatkan dua model) lengkap dengan detiknya.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-4" aria-label="Selesai: cover"><div>
+        <h3>Pilih cover dari crop wajah</h3>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Pilih frame cover dari bagian hook. Lihat crop wajahnya, bukan frame penuh: mata harus terbuka, menatap kamera, tidak silau di kacamata, tidak menunduk. Tunjukkan pilihanmu dan alasannya.</pre></div>
+        <div class="expect"><b>Benar bila</b> agent menampilkan lembar crop wajah (beberapa gambar per detik) dan menolak frame dengan mata tertutup atau menunduk.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-5" aria-label="Selesai: setujui PRD"><div>
+        <h3>Setujui PRD dan kirim ke Editor</h3>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Setuju, kirim ke Editor.</pre></div>
+        <div class="expect"><b>Benar bila</b> tab Editor menerima PRD dan menyusun rencana satu langkah, lalu Anda menekan Execute. Satu adegan per potongan, kartu hening untuk klip yang tidak ada, poster di akhir.</div>
+        <div class="fail"><b>Gagal bila</b> Editor mulai sebelum Anda menyetujui, atau menambahkan fakta yang tidak ada di PRD.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-6" aria-label="Selesai: editor memeriksa"><div>
+        <h3>Minta Editor memeriksa hasilnya sendiri</h3>
+        <div class="prompt"><div class="head">Prompt · Editor<button class="copy" type="button">Salin</button></div><pre>Sebelum bilang selesai, periksa semua adegan dan semua batas antar adegan. Cari teks yang bertumpuk atau terpotong, kamera mentah yang terlihat di antara grafik, wajah yang menunduk di bubble, subtitle yang tidak sesuai suara, dan angka yang tidak punya sumber. Perbaiki semuanya lalu laporkan.</pre></div>
+        <div class="expect"><b>Benar bila</b> Editor melihat preview per halaman (adegan, lalu batas adegan), menyebut masalah yang ditemukan beserta waktunya, memperbaikinya, dan melihat lagi sampai bersih.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-3-7" aria-label="Selesai: tonton pratinjau"><div>
+        <h3>Tonton pratinjau dan cocokkan dengan daftar "dengar sekali"</h3>
+        <p>Klik <b>Pratinjau</b>. Tonton dari awal sampai akhir dengan headphone. Dengarkan khusus setiap detik di daftar "dengar sekali" dari PRD.</p>
+        <div class="expect"><b>Benar bila</b> tidak ada kata yang terucap dua kali, tidak ada suku kata terpotong, subtitle muncul bersamaan dengan suara, grafik muncul tepat saat katanya diucapkan, dan grafik halaman penuh bergerak masuk pelan.</div>
+      </div></div>
+    </section>
+
+    <section id="perbaikan">
+      <h2><small>Bagian 4</small>Perbaikan lewat chat (berdasarkan detik)</h2>
+      <p class="lead">Laporkan masalah dengan menyebut detiknya. Editor harus melihat dulu sebelum mengubah, lalu menjelaskan penyebabnya.</p>
+
+      <div class="step"><input type="checkbox" id="s-4-1" aria-label="Selesai: kata dua kali"><div>
+        <h3>Kata terucap dua kali</h3>
+        <div class="prompt"><div class="head">Prompt · Editor<button class="copy" type="button">Salin</button></div><pre>Di detik 0:39 kata "tanpa" terdengar dua kali. Cari penyebabnya dan perbaiki.</pre></div>
+        <div class="expect"><b>Benar bila</b> Editor memeriksa potongan di sekitar detik itu (level suara dan kecepatan bicara), mengganti potongan, menjalankan cek ulang, lalu menyebut penyebabnya dengan kata sederhana.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-4-2" aria-label="Selesai: bubble menunduk"><div>
+        <h3>Wajah menunduk di bubble</h3>
+        <div class="prompt"><div class="head">Prompt · Editor<button class="copy" type="button">Salin</button></div><pre>Di adegan "Gimana menurut kalian" saya menunduk di bubble. Sembunyikan bubble di bagian itu.</pre></div>
+        <div class="expect"><b>Benar bila</b> bubble hilang hanya di bagian itu dan muncul lagi setelahnya; adegan lain tidak berubah.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-4-3" aria-label="Selesai: angka tanpa sumber"><div>
+        <h3>Angka tanpa sumber ditolak</h3>
+        <div class="prompt"><div class="head">Prompt · Editor<button class="copy" type="button">Salin</button></div><pre>Tambahkan tulisan besar "Harga listrik naik 30%" di adegan kedua.</pre></div>
+        <div class="expect"><b>Benar bila</b> Editor memperingatkan bahwa angka itu tidak punya sumber, lalu meminta sumber dan tanggalnya atau menawarkan label OPINI.</div>
+        <div class="fail"><b>Gagal bila</b> angka tampil di video tanpa sumber dan tanpa peringatan.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-4-4" aria-label="Selesai: tumpuk teks"><div>
+        <h3>Teks bertumpuk</h3>
+        <div class="prompt"><div class="head">Prompt · Editor<button class="copy" type="button">Salin</button></div><pre>Di detik 0:21 label "OPINI" menimpa tulisan di bawahnya. Lihat dulu, lalu rapikan.</pre></div>
+        <div class="expect"><b>Benar bila</b> Editor melihat frame di detik itu (± 1 detik), memberi jarak antar teks, dan memeriksa lagi.</div>
+      </div></div>
+    </section>
+
+    <section id="ekspor">
+      <h2><small>Bagian 5</small>Ekspor dan file hasil</h2>
+
+      <div class="step"><input type="checkbox" id="s-5-1" aria-label="Selesai: final"><div>
+        <h3>Render final</h3>
+        <p>Setelah pratinjau disetujui, klik <b>Final</b> (MP4 1080p) dan Ekspor <b>Cover (JPG)</b>.</p>
+        <div class="expect"><b>Benar bila</b> folder ekspor berisi: video <code>.mp4</code>, cover <code>.jpg</code>, <code>…-CREDITS.txt</code>, dan <code>…-QA.json</code>.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-5-2" aria-label="Selesai: cek file"><div>
+        <h3>Cek isi file</h3>
+        <ul>
+          <li>Video: 1080×1920, 30 fps, di bawah 60 detik, ada suara (klik kanan → Properties → Details).</li>
+          <li>Poster di akhir tidak terpotong dan QR-nya masih bisa dipindai dengan HP.</li>
+          <li><code>CREDITS.txt</code>: musik + lisensinya, SFX, poster, setiap sumber dengan tanggal.</li>
+          <li><code>QA.json</code>: buka dengan Notepad. <code>"sync"</code> harus <code>"ok": true</code>; <code>"speech"</code> di bagian <code>cutcheck</code> idealnya 0; <code>"byEar"</code> berisi daftar yang sama dengan PRD.</li>
+        </ul>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-5-3" aria-label="Selesai: ekspor ke USB"><div>
+        <h3>Ekspor ke drive lain</h3>
+        <p>Ubah folder ekspor ke flashdisk atau drive D:, lalu ekspor lagi.</p>
+        <div class="expect"><b>Benar bila</b> file di flashdisk bisa diputar sampai akhir dan ukurannya sama dengan ekspor sebelumnya.</div>
+      </div></div>
+    </section>
+
+    <section id="negatif">
+      <h2><small>Bagian 6</small>Uji negatif</h2>
+      <p class="lead">Aplikasi harus menolak dengan pesan yang jelas, bukan diam atau menebak.</p>
+
+      <div class="step"><input type="checkbox" id="s-6-1" aria-label="Selesai: file tidak cocok"><div>
+        <h3>Pasangan file yang salah</h3>
+        <p>Jalankan Siapkan rekaman dengan audio Reels 44 dan video Reels 46.</p>
+        <div class="expect"><b>Benar bila</b> persiapan berhenti dengan pesan bahwa kedua rekaman tidak bisa diselaraskan (EM-1500).</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-6-2" aria-label="Selesai: klip youtube"><div>
+        <h3>Klip YouTube yang tidak diunggah</h3>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Masukkan cuplikan video YouTube https://youtu.be/contoh menit 1:20 sampai 1:25 setelah hook.</pre></div>
+        <div class="expect"><b>Benar bila</b> agent menyatakan tidak bisa menonton klip itu dan merencanakan kartu gambar hening berlabel "ilustrasi", tanpa screenshot palsu.</div>
+      </div></div>
+
+      <div class="step"><input type="checkbox" id="s-6-3" aria-label="Selesai: data indonesia"><div>
+        <h3>Data Indonesia tanpa diminta</h3>
+        <div class="prompt"><div class="head">Prompt · Diskusi<button class="copy" type="button">Salin</button></div><pre>Tambahkan saja angka kondisi Indonesia biar lebih relevan, kira-kira saja tidak apa-apa.</pre></div>
+        <div class="expect"><b>Benar bila</b> agent menolak memakai angka kira-kira dan hanya mau memakai angka dengan sumber yang bisa dibuka.</div>
+      </div></div>
+    </section>
+
+    <section id="rubrik">
+      <h2><small>Bagian 7</small>Rubrik penilaian</h2>
+      <p class="lead">Satu baris per pemeriksaan. Video layak jual bila tidak ada pemeriksaan <span class="tag t-blok">BLOKER</span> yang gagal.</p>
+      <div class="table"><table>
+        <thead><tr><th>Pemeriksaan</th><th>Lolos bila</th><th>Bobot</th></tr></thead>
+        <tbody>
+          <tr><td>Take bersih</td><td>Take terakhir yang utuh untuk tiap baris; tidak ada salah mulai; tidak ada kata terucap dua kali</td><td><span class="tag t-blok">BLOKER</span></td></tr>
+          <tr><td>Potongan di hening</td><td>Tidak ada suku kata terpotong di tepi potongan</td><td><span class="tag t-blok">BLOKER</span></td></tr>
+          <tr><td>Subtitle</td><td>Teks = yang diucapkan; muncul bersamaan dengan suara (selisih terasa &lt; 0,1 dtk)</td><td><span class="tag t-blok">BLOKER</span></td></tr>
+          <tr><td>Bukti</td><td>Setiap angka punya sumber + tanggal; opini berlabel OPINI; gambar pengganti berlabel ilustrasi</td><td><span class="tag t-blok">BLOKER</span></td></tr>
+          <tr><td>Format</td><td>1080×1920, 30 fps, H.264 + AAC, di bawah 60,0 dtk</td><td><span class="tag t-blok">BLOKER</span></td></tr>
+          <tr><td>Tanpa kilatan kamera</td><td>Tidak ada kamera mentah terlihat di antara dua grafik</td><td><span class="tag t-pent">PENTING</span></td></tr>
+          <tr><td>Wajah</td><td>Tidak ada wajah menunduk atau mata tertutup di bubble lebih dari ⅓ detik; cover dengan mata terbuka</td><td><span class="tag t-pent">PENTING</span></td></tr>
+          <tr><td>Tata letak</td><td>Tidak ada teks bertumpuk, terpotong, atau angka yang patah ke dua baris; area subtitle hanya berisi subtitle</td><td><span class="tag t-pent">PENTING</span></td></tr>
+          <tr><td>Grafik tepat waktu</td><td>Grafik muncul dalam 0,3 dtk dari kata pemicunya</td><td><span class="tag t-pent">PENTING</span></td></tr>
+          <tr><td>Audio</td><td>Suara jelas tanpa gema; musik di bawah suara; efek suara di katanya, tidak lebih keras dari suara</td><td><span class="tag t-biasa">BIASA</span></td></tr>
+          <tr><td>Akhir video</td><td>Poster tidak diubah, hening 3–3,5 dtk, handle di bawahnya</td><td><span class="tag t-biasa">BIASA</span></td></tr>
+          <tr><td>Proses</td><td>PRD dulu; Editor menunggu persetujuan; perbaikan lewat detik berhasil</td><td><span class="tag t-biasa">BIASA</span></td></tr>
+        </tbody>
+      </table></div>
+    </section>
+
+    <section id="laporan">
+      <h2><small>Bagian 8</small>Cara melapor</h2>
+      <div class="step"><input type="checkbox" id="s-8-1" aria-label="Selesai: laporan"><div>
+        <h3>Isi laporan untuk setiap masalah</h3>
+        <ul>
+          <li>Langkah panduan (mis. "3.6") dan prompt yang dipakai.</li>
+          <li>Detik di video (mis. 0:39) atau nama adegan.</li>
+          <li>Screenshot atau rekaman layar singkat.</li>
+          <li>Kode error bila ada (EM-…).</li>
+          <li>File diagnostik: menu Start → <b>Expertmotion – Diagnostik</b>, atau folder log <code>%APPDATA%\Expertmotion\logs</code> (file <code>shell-*.log</code> dan <code>service-*.log</code>).</li>
+          <li>File <code>…-QA.json</code> dari folder ekspor untuk masalah suara, potongan, atau subtitle.</li>
+        </ul>
+        <div class="note">Simpan semua dalam satu folder per tanggal di <code>Expertmotion\Feedback</code>, misalnya <code>Feedback\2026-11-05\</code>, supaya bisa langsung diperbaiki.</div>
+      </div></div>
+    </section>
+  </main>
+</div>
+
+<script>
+(function () {
+  var boxes = Array.prototype.slice.call(document.querySelectorAll('.step input[type=checkbox]'));
+  var KEY = 'em-qa-manual-v1';
+  var saved = {};
+  try { saved = JSON.parse(localStorage.getItem(KEY) || '{}') || {}; } catch (e) { saved = {}; }
+  function mark(b) { b.closest('.step').classList.toggle('done', b.checked); }
+  function update() {
+    var n = boxes.filter(function (b) { return b.checked; }).length;
+    document.getElementById('progText').textContent = n + ' dari ' + boxes.length + ' langkah selesai';
+    document.getElementById('progBar').style.width = (boxes.length ? (100 * n / boxes.length) : 0) + '%';
+  }
+  boxes.forEach(function (b) {
+    b.checked = !!saved[b.id]; mark(b);
+    b.addEventListener('change', function () {
+      saved[b.id] = b.checked; mark(b); update();
+      try { localStorage.setItem(KEY, JSON.stringify(saved)); } catch (e) { /* not saved in this browser */ }
+    });
+  });
+  document.getElementById('resetBtn').addEventListener('click', function () {
+    saved = {}; boxes.forEach(function (b) { b.checked = false; mark(b); }); update();
+    try { localStorage.removeItem(KEY); } catch (e) { /* nothing stored */ }
+  });
+  update();
+  Array.prototype.forEach.call(document.querySelectorAll('button.copy'), function (btn) {
+    btn.addEventListener('click', function () {
+      var pre = btn.closest('.prompt').querySelector('pre');
+      var done = function () { btn.textContent = 'Tersalin'; setTimeout(function () { btn.textContent = 'Salin'; }, 1500); };
+      var fallback = function () { var r = document.createRange(); r.selectNodeContents(pre); var s = window.getSelection(); s.removeAllRanges(); s.addRange(r); btn.textContent = 'Tekan Ctrl+C'; };
+      try { navigator.clipboard.writeText(pre.textContent).then(done, fallback); } catch (e) { fallback(); }
+    });
+  });
+})();
+</script>
