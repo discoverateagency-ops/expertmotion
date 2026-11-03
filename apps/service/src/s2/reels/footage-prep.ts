@@ -53,6 +53,8 @@ export interface PrepDeps {
   /** One whisper-cli process over several piece wavs; one token list per file, in order. */
   listen(j: JobContext, i: { wavPaths: string[]; language: string; audioDurationMs: number; prompt?: string }): Promise<RecognisedToken[][]>;
   modelKey: string;
+  /** Build kit S7.4: a second installed whisper model (another size) for the unclear cuts; absent when only one is installed. */
+  second?: { modelKey: string; listen(j: JobContext, i: { wavPaths: string[]; language: string; audioDurationMs: number; prompt?: string }): Promise<RecognisedToken[][]> };
 }
 
 /** Folder of a job's rotation thumbnails (`rot-<deg>.jpg`; transient, under tmp). */
@@ -105,6 +107,18 @@ export function byEarList(cuts: readonly Cut[], cutcheck: readonly analysis.CutC
   }
   for (const f of ratecheck) out.push({ kind: 'rate', atS: f.from, note: `"${f.text}" at ${f.ratio_to_median}x the median speech rate: ${f.why}` });
   return out.sort((a, b) => a.atS - b.atS);
+}
+
+/** Words two recognisers heard differently (normalised, in order): what one has that the other's longest common subsequence lacks. */
+export function wordDisagreements(a: readonly string[], b: readonly string[]): string[] {
+  const n = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]/gu, '');
+  const x = a.map(n).filter(Boolean), y = b.map(n).filter(Boolean);
+  const L = Array.from({ length: x.length + 1 }, () => new Array<number>(y.length + 1).fill(0));
+  for (let i = x.length - 1; i >= 0; i--) for (let k = y.length - 1; k >= 0; k--) L[i]![k] = x[i] === y[k] ? L[i + 1]![k + 1]! + 1 : Math.max(L[i + 1]![k]!, L[i]![k + 1]!);
+  const out: string[] = []; let i = 0, k = 0;
+  while (i < x.length && k < y.length) { if (x[i] === y[k]) { i++; k++; } else if (L[i + 1]![k]! >= L[i]![k + 1]!) out.push(`${x[i++]}/-`); else out.push(`-/${y[k++]}`); }
+  while (i < x.length) out.push(`${x[i++]}/-`); while (k < y.length) out.push(`-/${y[k++]}`);
+  return out;
 }
 
 /** emkit's sync report as the analysis SyncResult (ms); the full report is kept under `emkit`. */
@@ -350,6 +364,26 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
   for (const f of ratecheck) warnings.push(`piece ${f.from.toFixed(2)}-${f.to.toFixed(2)} s "${f.text}" is ${f.ratio_to_median}x the median speech rate: ${f.why}`);
   const gates: analysis.PrepGates = { ...(sync?.emkit ? { sync: sync.emkit } : {}), floorDb: analysis.pyRound(floorDb, 1), cutcheck, ratecheck, finePieces: alignReports.length, coarsePhrases: phrases.length,
     byEar: byEarList(cuts, cutcheck, ratecheck) };
+  // build kit S7.4: the unclear cuts (low confidence, or holding a rate outlier) heard again ALONE by a second model with the same
+  // 0.5 s lead-in; every word the two models disagree on goes on the by-ear list (never decided by either model alone)
+  if (d.second) {
+    const unclear = cuts.filter((c) => c.confidence !== 'ok' || ratecheck.some((f) => f.from * 1000 >= c.startMs - 1 && f.to * 1000 <= c.endMs + 1));
+    if (unclear.length) {
+      try {
+        const secondDir = path.join(dir, 'second'); fs.mkdirSync(secondDir, { recursive: true });
+        const files = unclear.map((c, k) => { const f = path.join(secondDir, `c-${k + 1}.wav`); fs.writeFileSync(f, analysis.writeWav16(cleaned.pcm.slice(at(Math.max(0, c.startMs - 500)), at(c.endMs + 150)), 16000)); return f; });
+        const heard = await d.second.listen(j, { wavPaths: files, language, audioDurationMs: unclear.reduce((n, c) => n + c.endMs - c.startMs + 650, 0), ...(prompt ? { prompt } : {}) });
+        let disagreements = 0;
+        unclear.forEach((c, k) => {
+          const diff = wordDisagreements(c.spoken.map((w) => w.text), (heard[k] ?? []).map((t) => t.text));
+          disagreements += diff.length;
+          if (diff.length) gates.byEar!.push({ kind: 'models-disagree', cutId: c.id, atS: c.startMs / 1000, note: `models disagree: ${diff.slice(0, 6).join(', ')}` });
+        });
+        gates.byEar!.sort((a, b) => a.atS - b.atS);
+        gates.secondListen = { modelKey: d.second.modelKey, cuts: unclear.length, disagreements };
+      } catch (e) { if (j.signal.aborted) throw e; warnings.push('second listening pass failed'); }
+    }
+  }
   const result: FootageAnalysis = {
     version: 1, voiceAssetId: voice.id, ...(camera ? { cameraAssetId: camera.id } : {}), ...(masterAssetId ? { masterAssetId } : {}), offsetMs, ...(sync ? { sync } : {}), rotation, rotationSource,
     phrases, words: cuts.flatMap((c) => c.words), lines: picked.lines, takes: groups, cuts, dropped: picked.dropped,

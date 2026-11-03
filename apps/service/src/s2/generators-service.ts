@@ -898,6 +898,8 @@ export class GeneratorsService {
     const voice = getAsset(ctx, String(b['voiceAssetId']), projectId);
     if (!voice || voice.deleted_at) throw em('EM-9003', 'Not found.', { path: 'body.voiceAssetId' });
     const def = await this.prepModel(typeof b['sttModelKey'] === 'string' ? b['sttModelKey'] : undefined);
+    // build kit S7.4: another installed whisper size for the second pass on unclear cuts (medium + small)
+    const secondDef = await (async () => { for (const d of models.defs().filter((x) => x.task === 'stt' && x.engine === 'whisper.cpp' && x.key !== def.key && x.availability !== 'virtual' && x.ramBytes <= os.totalmem() - PREP_RAM_RESERVE)) if (await models.isInstalled(d.key)) return d; return null; })();
     const input: PrepInput = { voiceAssetId: voice.id, ...(typeof b['cameraAssetId'] === 'string' ? { cameraAssetId: b['cameraAssetId'] } : {}), ...(typeof b['script'] === 'string' && b['script'].trim() ? { script: b['script'] } : {}),
       ...(rotationOf(b['rotation']) !== null ? { rotation: rotationOf(b['rotation'])! } : {}), ...(typeof b['targetFps'] === 'number' ? { targetFps: b['targetFps'] } : {}), ...(typeof b['maxTotalMs'] === 'number' ? { maxTotalMs: b['maxTotalMs'] } : {}),
       sttModelKey: def.key, ...(typeof b['offsetMs'] === 'number' ? { offsetMs: b['offsetMs'] } : {}), ...(b['sync'] && typeof b['sync'] === 'object' ? { sync: b['sync'] as NonNullable<PrepInput['sync']> } : {}),
@@ -909,6 +911,7 @@ export class GeneratorsService {
       register: (pid, file, name) => this.register(pid, file, name),
       listen: (jj, i) => this.engineStep(jj, 'whisper.cpp', 'listen', (c) => this.engines.listenPieces!({ modelPath: firstWith(models.dirOf(def), /\.bin$/), wavPaths: i.wavPaths, language: i.language, audioDurationMs: i.audioDurationMs, ...(i.prompt ? { prompt: i.prompt } : {}) },
         { ...c, onProgress: (f) => jj.progress(0.68 + f * 0.2, 'listen') })),
+      ...(secondDef ? { second: { modelKey: secondDef.key, listen: (jj: JobContext, i: { wavPaths: string[]; language: string; audioDurationMs: number; prompt?: string }) => this.engineStep(jj, 'whisper.cpp', 'listen', (c) => this.engines.listenPieces!({ modelPath: firstWith(models.dirOf(secondDef), /\.bin$/), wavPaths: i.wavPaths, language: i.language, audioDurationMs: i.audioDurationMs, ...(i.prompt ? { prompt: i.prompt } : {}) }, { ...c, onProgress: (f) => jj.progress(0.9 + f * 0.04, 'takes') })) } } : {}),
     }, j, projectId, input)) };
   }
   /**

@@ -20,7 +20,7 @@ import { createEgress } from '../../src/services/egress.js';
 import { GENERATOR_KINDS, type GeneratorEngines } from '../../src/s2/generators-service.js';
 import { modelsServiceOf } from '../../src/s2/models-service.js';
 import { brainstormTools } from '../../src/modules/agents.js';
-import { byEarList, cleanFilterFor, frameTimes, metadataRotation, PREP_STAGE_LABELS, PREP_STAGES, latestAnalysis, type FootageAnalysis } from '../../src/s2/reels/footage-prep.js';
+import { byEarList, wordDisagreements, cleanFilterFor, frameTimes, metadataRotation, PREP_STAGE_LABELS, PREP_STAGES, latestAnalysis, type FootageAnalysis } from '../../src/s2/reels/footage-prep.js';
 import { buildCredits, textsOfPreset, writeQaReport } from '../../src/s2/reels/credits.js';
 import { SFX_KINDS } from '../../src/s2/sfx-service.js';
 import { json, startS2, type S2Service } from './harness.js';
@@ -68,6 +68,8 @@ const sha = (b: Buffer) => crypto.createHash('sha256').update(b).digest('hex');
 const sttDef: ModelDef = { key: 'whisper-small-q5', label: 'Whisper small q5', engine: 'whisper.cpp', task: 'stt', version: 't1', availability: 'download',
   files: [{ name: 'ggml-small-q5_1.bin', bytes: blob.length, bytesExact: true, sha256: sha(blob), url: 'https://huggingface.co/test/resolve/abc/ggml-small-q5_1.bin', revision: 'abc' }],
   bytes: blob.length, licence: { name: 'MIT', url: 'https://example.org/mit', redistribution: 'yes' }, commercialUse: 'yes', languages: ['id', 'en'], minTier: 'T0', recommendedFor: ['T0'], ramBytes: 0, flag: 'model:whisper', priority: 'P1', notes: [] };
+/** Build kit S7.4: a second whisper size (installed only in the second-pass test). */
+const sttDef2: ModelDef = { ...sttDef, key: 'whisper-medium-q5', label: 'Whisper medium q5', files: [{ ...sttDef.files[0]!, name: 'ggml-medium-q5_0.bin', url: 'https://huggingface.co/test/resolve/abc/ggml-medium-q5_0.bin' }] };
 type GenJob = { id: string; status: string; errorCode: string | null; resultAssetId: string | null; result: Record<string, unknown> | null };
 
 describe('pure helpers of the footage prep', () => {
@@ -113,6 +115,11 @@ describe('pure helpers of the footage prep', () => {
     const rf = [{ from: 6, to: 7, text: 'x y z', voiced: [], syllables: 6, voiced_s: 2, s_per_syllable: 0.33, ratio_to_median: 1.8, why: 'too slow' }];
     expect(byEarList(cuts, cc, rf).map((x) => [x.kind, x.atS])).toEqual([['breath-edge', 3], ['join', 3.5], ['rate', 6], ['low-confidence', 8], ['speech-edge', 8]]);
   });
+  it('wordDisagreements (build kit S7.4): the words two models heard differently, in order', () => {
+    expect(wordDisagreements(['Bikin', 'gedung', 'data', 'center'], ['Bung', 'gedung', 'data', 'center'])).toEqual(['bikin/-', '-/bung']);
+    expect(wordDisagreements(['Tanpa', 'modernisasi'], ['modernisasi'])).toEqual(['tanpa/-']);
+    expect(wordDisagreements(['Sama', 'persis.'], ['sama', 'persis'])).toEqual([]);
+  });
   it('stage ids and Indonesian labels; prep is a generator kind', () => {
     expect([...PREP_STAGES]).toEqual(['probe', 'sync', 'master', 'phrases', 'listen', 'takes', 'timing']);
     for (const s of PREP_STAGES) expect(PREP_STAGE_LABELS[s].id.length).toBeGreaterThan(3);
@@ -135,7 +142,7 @@ describe.skipIf(!hasFull)('footage prep job (R-130 prep, R-145, R-148, R-149, R-
   };
   const final = (id: string) => new Promise<GenJob>((res) => { const t = setInterval(async () => { const j = await json<GenJob>(await s.api(`/generator-jobs/${id}`)); if (['done', 'failed', 'cancelled', 'needs-input'].includes(j.status)) { clearInterval(t); res(j); } }, 50); });
   beforeAll(async () => {
-    s = await startS2([health, createAssetsModule(), mediaModule, createModelsModule({ registry: () => [sttDef], freeBytes: async () => 1e12 }), createGeneratorsModule({ engines })]);
+    s = await startS2([health, createAssetsModule(), mediaModule, createModelsModule({ registry: () => [sttDef, sttDef2], freeBytes: async () => 1e12 }), createGeneratorsModule({ engines })]);
     s.ctx.resources.ffmpeg = FULL_FFMPEG!; s.ctx.resources.ffprobe = FULL_FFPROBE!;
     pid = s.project('Reels Uji');
     fx = fs.mkdtempSync(path.join(os.tmpdir(), 'em-reels-fx-'));
@@ -283,6 +290,21 @@ describe.skipIf(!hasFull)('footage prep job (R-130 prep, R-145, R-148, R-149, R-
     expect(txt).toContain('Sources:'); expect(txt).toContain('Sumber · IEA 2025'); expect(txt).toContain('Laporan BRIN 2024'); expect(txt).not.toContain('Music:');
   });
 
+  it('second listening pass (build kit S7.4): with two whisper sizes installed the unclear cuts are heard again; disagreements go on the by-ear list', async () => {
+    await modelsServiceOf(s.ctx).install('whisper-medium-q5'); await modelsServiceOf(s.ctx).idle();
+    const voiceId = await upload(path.join(fx, 'voice.wav')); const camId = await upload(path.join(fx, 'camera.mp4'));
+    const before = listened.length;
+    const r = await s.api(`/projects/${pid}/generators/prep`, { method: 'POST', json: { voiceAssetId: voiceId, cameraAssetId: camId, script: SCRIPT, shortSide: 240 } });
+    const j = await final((await json<GenJob>(r)).id);
+    expect(j.status).toBe('done');
+    const g = (j.result as { gates: analysis.PrepGates }).gates;
+    const unclear = (j.result as { cuts: Array<{ confidence: string }> }).cuts.filter((c) => c.confidence !== 'ok').length + g.ratecheck.length;
+    if (unclear) {
+      expect(g.secondListen?.cuts).toBeGreaterThan(0); expect(['whisper-small-q5', 'whisper-medium-q5']).toContain(g.secondListen!.modelKey);
+      expect(listened.length).toBe(before + 2);                                          // the main pass + the second pass
+      if (g.secondListen!.disagreements) expect(g.byEar!.some((x) => x.kind === 'models-disagree')).toBe(true);
+    } else expect(g.secondListen).toBeUndefined();
+  }, 120_000);
   it('cover (R-153): a JPG still of the supplied model saved as an Output kind still `<project>-cover.jpg`', async () => {
     const model = s.heads.get(pid)!.model;
     const r = await s.api(`/projects/${pid}/cover`, { method: 'POST', json: { hookWord: 'NUKLIR', line: 'Mini reactor', model } });

@@ -18,8 +18,10 @@ export interface SyncResult {
 }
 /** The deterministic edit gates of the prep (build kit S9): the room's floor, every cut edge graded, the speech-rate outliers. */
 /** Build kit S9.4: what the Creator should check by ear in the preview (recorder seconds; the composer maps cuts to output times). */
-export interface ByEarItem { kind: 'join' | 'breath-edge' | 'speech-edge' | 'rate' | 'low-confidence'; cutId?: string; atS: number; note: string }
-export interface PrepGates { sync?: EmkitSync; floorDb: number; cutcheck: CutCheck[]; ratecheck: RateFlag[]; finePieces: number; coarsePhrases: number; byEar?: ByEarItem[] }
+export interface ByEarItem { kind: 'join' | 'breath-edge' | 'speech-edge' | 'rate' | 'low-confidence' | 'models-disagree'; cutId?: string; atS: number; note: string }
+export interface PrepGates { sync?: EmkitSync; floorDb: number; cutcheck: CutCheck[]; ratecheck: RateFlag[]; finePieces: number; coarsePhrases: number; byEar?: ByEarItem[];
+  /** Build kit S7.4: the unclear cuts heard again by a second whisper model (key), and how many words the two disagreed on. */
+  secondListen?: { modelKey: string; cuts: number; disagreements: number } }
 
 export interface Phrase { index: number; fromMs: number; toMs: number; durationMs: number }
 export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number }
