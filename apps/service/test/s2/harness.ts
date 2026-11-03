@@ -12,8 +12,10 @@ import type { ServiceModule } from '../../src/modules/types.js';
 import type { ServiceConfig } from '../../src/config.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
-const BIN = path.join(ROOT, 'node_modules/@remotion/compositor-linux-x64-gnu');
-export const FFMPEG = path.join(BIN, 'ffmpeg'); export const FFPROBE = path.join(BIN, 'ffprobe');
+// Remotion's compositor ffmpeg of THIS platform (the Windows build machine runs the media tests too, 2026-11-04)
+const BIN = path.join(ROOT, 'node_modules/@remotion', process.platform === 'win32' ? 'compositor-win32-x64-msvc' : process.platform === 'darwin' ? `compositor-darwin-${process.arch}` : 'compositor-linux-x64-gnu');
+const EXE = process.platform === 'win32' ? '.exe' : '';
+export const FFMPEG = path.join(BIN, `ffmpeg${EXE}`); export const FFPROBE = path.join(BIN, `ffprobe${EXE}`);
 export const FIXTURES = path.join(ROOT, 'test/fixtures/media');
 export const hasFfmpeg = (() => { try { execFileSync(FFMPEG, ['-version'], { stdio: 'ignore' }); execFileSync(FFPROBE, ['-version'], { stdio: 'ignore' }); return fs.existsSync(path.join(FIXTURES, 'clip-a-audio.mp4')); } catch { return false; } })();
 

@@ -5,13 +5,14 @@ import { spawnSync } from 'node:child_process';
 import { join } from 'node:path';
 import { analysis as A, parseWhisperJson } from '../../src/index.js';
 
-export const KIT = process.env.EM_REELS_KIT ?? '/home/andre/expertmotion-feedback/Test Kit';
+// the Linux server's kit, or the Windows build machine's Feature/reels-raw folder (beside the repo folder)
+export const KIT = process.env.EM_REELS_KIT ?? (['/home/andre/expertmotion-feedback/Test Kit', join(process.cwd(), '..', 'Feature', 'reels-raw')].find((p) => existsSync(p)) ?? '/home/andre/expertmotion-feedback/Test Kit');
 export const RAW_AUDIO = join(KIT, 'Reels 42 Raw Audio.m4a');
 export const RAW_VIDEO = join(KIT, 'Reels 42 Raw Video.MP4');
 export const KEY_WORDS = join(KIT, 'reels42 Remotion Bridge', 'reels42-words.json');
 /** whisper small-q5 `-oj -ojf -ml 1 -sow` output of the joined phrases (the prototype's listen step, with token probabilities), outside the repo. */
 export const LISTEN_JSON = process.env.EM_REELS_LISTEN_JSON ?? '/tmp/claude-1004/-home-andre-expertmotion/b549442d-7045-45f3-8bb6-69f620968509/scratchpad/reels/listen42-full.json';
-const FFMPEG_CANDIDATES = [process.env.EM_FFMPEG ?? '', '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg', join(process.cwd(), 'resources', 'bin-linux-x64', 'ffmpeg')].filter(Boolean);
+const FFMPEG_CANDIDATES = [process.env.EM_FFMPEG ?? '', join(process.cwd(), 'resources', 'bin-win32-x64', 'ffmpeg.exe'), '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg', join(process.cwd(), 'resources', 'bin-linux-x64', 'ffmpeg')].filter(Boolean);
 export const FFMPEG = FFMPEG_CANDIDATES.find((p) => existsSync(p)) ?? null;
 export const kitReady = (): boolean => existsSync(KIT) && existsSync(RAW_AUDIO) && FFMPEG !== null;
 

@@ -71,4 +71,23 @@ describe.skipIf(!enabled)('render smoke (real renderer)', () => {
     expect(out.validated).toBe(true); expect([out.width, out.height]).toEqual([720, 1280]);
     console.log(JSON.stringify({ faceless: 'ok', output: out }));
   }, 300_000);
+
+  it('renders a scene whose graphics push in (build kit S12 Clip.graphicsZoom) to a validated MP4', async () => {
+    const gid = s.project('PushIn');
+    const ops: OperationT[] = [
+      { op: 'op:scene.add', target: { kind: 'sequence' }, args: { durationMs: 2000, background: 'preset:background.solid', title: '24 jam', graphicsZoom: { from: 1, to: 1.05, pops: [{ atMs: 800, amount: 0.05, durationMs: 400 }] } } },
+      { op: 'op:shape.add', target: { kind: 'overlay' }, args: { presetId: 'preset:shape.circle', atMs: 0, durationMs: 2000, position: 'center', size: 200 } },
+    ] as OperationT[];
+    let n = 0;
+    const r0 = applyOperations(createEmptyModel(gid, { autoRatio: false, ratio: '9:16', resolution: '720p', fps: 30 }), ops, { assets: [], tier: 'T0', newId: () => `gz${++n}` });
+    if (!r0.ok) throw new Error(JSON.stringify(r0.issues));
+    expect(r0.value.model.tracks.video[0]!.graphicsZoom).toMatchObject({ from: 1, to: 1.05 });
+    s.version(gid, r0.value.model);
+    const r = await s.api('/renders', { method: 'POST', json: { projectId: gid, outputProfile: { ratio: '9:16', resolution: '720p', fps: 30, format: 'mp4', alpha: false }, performanceProfile: 'standard', fileName: 'pushin' } });
+    const body = await json<{ id: string }>(r);
+    expect(r.status, JSON.stringify(body)).toBe(202);
+    const ev = await s.waitEvent((e) => ['render.done', 'render.failed', 'render.cancelled'].includes(e.name) && e.data['jobId'] === body.id, 280_000);
+    expect(ev.name, JSON.stringify(ev.data)).toBe('render.done');
+    expect((ev.data['output'] as { validated: boolean }).validated).toBe(true);
+  }, 300_000);
 });

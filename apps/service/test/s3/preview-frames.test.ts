@@ -16,7 +16,7 @@ import { FIXTURES, ffmpeg, hasFfmpeg, startS2, type S2Service } from '../s2/harn
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
 const BUNDLE = path.join(ROOT, 'resources/engine/bundle');
 // The tile pass needs the product's full ffmpeg (resources/bin-linux-x64, as footage-prep.test.ts); Remotion's minimal ffmpeg (harness) has no `tile`.
-const FULL_FFMPEG = [path.join(ROOT, 'resources/bin-linux-x64/ffmpeg'), '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg'].find((p) => fs.existsSync(p));
+const FULL_FFMPEG = [path.join(ROOT, 'resources/bin-win32-x64/ffmpeg.exe'), path.join(ROOT, 'resources/bin-linux-x64/ffmpeg'), '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg'].find((p) => fs.existsSync(p));
 const hasFull = hasFfmpeg && !!FULL_FFMPEG;
 const realStill = process.env['EM_PREVIEW_SMOKE'] === '1' && hasFull && fs.existsSync(path.join(BUNDLE, 'index.html'));
 
