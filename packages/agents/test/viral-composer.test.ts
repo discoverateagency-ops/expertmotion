@@ -363,7 +363,7 @@ describe('web tools (ADR-041): web.images sources and web.screenshot', () => {
     expect(src.map((s) => s.url)).toEqual(['https://www.kompas.com/x', 'https://news.example/b']);
   });
   it('prompt set 1.9.2: P-1 has the viral explainer flow with the honesty rule, P-2 the image role, cutaways and the web tools', () => {
-    expect(PROMPT_SET_VERSION).toBe('1.9.2');
+    expect(PROMPT_SET_VERSION).toBe('1.10.0');
     expect(BRAINSTORM_SYSTEM).toContain('VIRAL EXPLAINER FLOW'); expect(BRAINSTORM_SYSTEM).toContain('web.screenshot'); expect(BRAINSTORM_SYSTEM).toMatch(/quoted material/);
     expect(EDITOR_SYSTEM).toContain('VIRAL EXPLAINER'); expect(EDITOR_SYSTEM).toContain('"image"'); expect(EDITOR_SYSTEM).toContain('CUTAWAYS'); expect(EDITOR_SYSTEM).toContain('web.screenshot'); expect(EDITOR_SYSTEM).toContain('dark-grain');
   });

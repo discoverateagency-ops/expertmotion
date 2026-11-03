@@ -402,7 +402,10 @@ describe('media tools, envelope block and prompt set', () => {
     expect(plain.footageAnalysis).toBeUndefined(); expect(plain.capabilities.sceneCompose).not.toContain('TALKING-HEAD MODE');
   });
   it('prompt set v1.9.2: P-1 has the channel profile block and the PRD-first flow, P-2 the talking-head mode and cover.render; both see the preview (FR-310)', () => {
-    expect(PROMPT_SET_VERSION).toBe('1.9.2');
+    expect(PROMPT_SET_VERSION).toBe('1.10.0');
+    // build kit (prompt set 1.10.0): the measuring gates in P-1, the look-and-fix loop and bubble gaze rule in P-2
+    expect(BRAINSTORM_SYSTEM).toContain('REELS QUALITY RULES'); expect(BRAINSTORM_SYSTEM).toContain('media.cutcheck'); expect(BRAINSTORM_SYSTEM).toContain('ratecheck');
+    expect(EDITOR_SYSTEM).toContain('REELS EDITOR RULES'); expect(EDITOR_SYSTEM).toContain('hideMs');
     for (const sys of [BRAINSTORM_SYSTEM, EDITOR_SYSTEM]) { expect(sys).toContain('SEE BEFORE YOU ANSWER ABOUT THE PICTURE'); expect(sys).toContain('composition.frames'); expect(sys).toMatch(/Never say you cannot see/); }
     expect(EDITOR_SYSTEM).toContain('Minta saya cek hasilnya');
     expect(BRAINSTORM_SYSTEM).toContain('{{channel_profile}}');
