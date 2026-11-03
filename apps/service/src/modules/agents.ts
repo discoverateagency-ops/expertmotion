@@ -13,7 +13,7 @@ import { availableOnTier, searchPresets, type Category } from '@expertmotion/cat
 const SEARCH_CATEGORIES: readonly Category[] = ['transition', 'caption', 'background', 'motion', 'shape', 'easing', 'effect', 'audio', 'text', 'texteffect', 'font', 'palette', 'fontpair'];
 import { renderServiceOf } from '../s2/render-service.js';
 import { generatorsServiceOf } from '../s2/generators-service.js';
-import { analysisSummary, contactSheet, frameTimes, latestAnalysis } from '../s2/reels/footage-prep.js';
+import { analysisSummary, contactSheet, faceSheetTimes, frameTimes, latestAnalysis } from '../s2/reels/footage-prep.js';
 import { measureTools } from '../s2/reels/measure.js';
 import { s2 } from '../s2/state.js';
 import type { ServiceContext } from '../context.js';
@@ -234,11 +234,17 @@ export function mediaTools(ctx: ServiceContext, projectId: string): Record<strin
       const a = latestAnalysis(ctx, projectId);
       const nums = Array.isArray(i['atMs']) ? (i['atMs'] as unknown[]).filter((t): t is number => typeof t === 'number' && t >= 0) : typeof i['atMs'] === 'number' ? [i['atMs']] : [];
       const cutIds = Array.isArray(i['cutIds']) ? (i['cutIds'] as unknown[]).map(String) : [];
-      const atMs = typeof i['count'] === 'number' ? frameTimes(a, { count: i['count'], fromMs: nums[0] ?? 0 }) : frameTimes(a, { ...(nums.length ? { atMs: nums } : {}), ...(cutIds.length ? { cutIds } : {}) });
+      const face = i['face'] === true;
+      // build kit S15: face crops at 3 per second over a range (default: the first cut = the hook), judged for the cover and the bubble
+      const hook = a?.cuts[0];
+      const faceFrom = typeof i['fromMs'] === 'number' ? i['fromMs'] : hook?.startMs ?? 0, faceTo = typeof i['toMs'] === 'number' ? i['toMs'] : hook?.endMs ?? faceFrom + 4000;
+      const atMs = face ? faceSheetTimes(faceFrom, faceTo) : typeof i['count'] === 'number' ? frameTimes(a, { count: i['count'], fromMs: nums[0] ?? 0 }) : frameTimes(a, { ...(nums.length ? { atMs: nums } : {}), ...(cutIds.length ? { cutIds } : {}) });
       if (!atMs.length) return { error: { code: 'EM-9002', message: 'atMs[] (or atMs + count) or cutIds[] is required.' } };
       const rotation = i['rotation'];
       try {
-        const sheet = await contactSheet(ctx, projectId, { atMs, ...(rotation === 0 || rotation === 90 || rotation === 180 || rotation === 270 ? { rotation } : {}), heavy: (fn) => s2(ctx).heavy.run(fn) });
+        const fx = i['faceX'], fy = i['faceY'];
+        const faceAt = face ? { x: typeof fx === 'number' && fx >= 0 && fx <= 1 ? fx : 0.5, y: typeof fy === 'number' && fy >= 0 && fy <= 1 ? fy : 0.33 } : undefined;
+        const sheet = await contactSheet(ctx, projectId, { atMs, ...(faceAt ? { face: faceAt } : {}), ...(rotation === 0 || rotation === 90 || rotation === 180 || rotation === 270 ? { rotation } : {}), heavy: (fn) => s2(ctx).heavy.run(fn) });
         try {
           const buf = fs.readFileSync(sheet.file);
           const tooBig = buf.length > 1_500_000;

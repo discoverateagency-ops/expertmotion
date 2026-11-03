@@ -353,6 +353,15 @@ export function analysisSummary(a: FootageAnalysis & { id?: string }): Record<st
     lines: a.lines.map((l) => ({ index: l.index, source: l.source, text: l.text.slice(0, 160) })), loudness: a.loudness ?? null, model: a.model, warnings: a.warnings };
 }
 
+/** Where the face is in the master frame (fractions of width / height), for the face-crop sheet. */
+export interface FaceCrop { x: number; y: number }
+/** Build kit S15: cover candidates at 3 per second over [fromMs, toMs] (master time), at most 12. */
+export function faceSheetTimes(fromMs: number, toMs: number, perSecond = 3, max = 12): number[] {
+  const step = 1000 / perSecond; const out: number[] = [];
+  for (let t = Math.max(0, Math.round(fromMs)); t <= toMs && out.length < max; t += step) out.push(Math.round(t));
+  return out;
+}
+
 /** R-149 / `media.frames`: the frame times to show — explicit `atMs[]`, the middles of `cutIds`, or `count` cuts from `atMs` on (middles), else evenly spaced. */
 export function frameTimes(a: FootageAnalysis | undefined, q: { atMs?: number[]; cutIds?: string[]; count?: number; fromMs?: number }): number[] {
   const mid = (c: Cut) => Math.round((c.startMs + c.endMs) / 2);
@@ -370,7 +379,7 @@ export function frameTimes(a: FootageAnalysis | undefined, q: { atMs?: number[];
  * cells at 35 % of the frame, `ceil(sqrt(n))` columns, row-major; returns the file and the cell geometry. One ffmpeg per frame
  * (small) + one tile pass, all under the heavy lock.
  */
-export async function contactSheet(ctx: ServiceContext, projectId: string, o: { atMs: number[]; rotation?: Rotation; signal?: AbortSignal; heavy: <T>(fn: () => Promise<T>) => Promise<T> }): Promise<{ file: string; dir: string; cells: Array<{ atMs: number; x: number; y: number; w: number; h: number }>; cols: number; rows: number }> {
+export async function contactSheet(ctx: ServiceContext, projectId: string, o: { atMs: number[]; rotation?: Rotation; face?: FaceCrop; signal?: AbortSignal; heavy: <T>(fn: () => Promise<T>) => Promise<T> }): Promise<{ file: string; dir: string; cells: Array<{ atMs: number; x: number; y: number; w: number; h: number }>; cols: number; rows: number }> {
   const a = latestAnalysis(ctx, projectId);
   const src = (a?.masterAssetId && getAsset(ctx, a.masterAssetId, projectId)) || (a?.cameraAssetId && getAsset(ctx, a.cameraAssetId, projectId)) || undefined;
   if (!src || src.status !== 'ready') throw em('EM-9003', 'No analysed footage in this project.');
@@ -380,14 +389,19 @@ export async function contactSheet(ctx: ServiceContext, projectId: string, o: { 
   if (!times.length) throw em('EM-9002', 'Invalid request: atMs is empty.', { status: 400, path: 'body.atMs' });
   const shift = useMaster ? 0 : Math.max(0, a?.offsetMs ?? 0);   // camera time = recording time + offset
   const w0 = (rot === 90 || rot === 270 ? src.height : src.width) ?? 1080, h0 = (rot === 90 || rot === 270 ? src.width : src.height) ?? 1920;
-  const cw = Math.round((w0 * 0.35) / 2) * 2, ch = Math.round((h0 * 0.35) / 2) * 2;
+  // build kit S15: a face crop (600 x 600 of a 1080-wide frame around the face, shown at 400) — closed eyes and glare on glasses
+  // are invisible at full-frame thumbnail size
+  const faceSide = o.face ? Math.round((Math.min(w0, h0) * 600) / 1080 / 2) * 2 : 0;
+  const faceX = o.face ? Math.max(0, Math.min(w0 - faceSide, Math.round(o.face.x * w0 - faceSide / 2))) : 0, faceY = o.face ? Math.max(0, Math.min(h0 - faceSide, Math.round(o.face.y * h0 - faceSide / 2))) : 0;
+  const cw = o.face ? 400 : Math.round((w0 * 0.35) / 2) * 2, ch = o.face ? 400 : Math.round((h0 * 0.35) / 2) * 2;
   const cols = Math.ceil(Math.sqrt(times.length)), rows = Math.ceil(times.length / cols);
   const dir = path.join(ctx.paths.tmp, `frames-${ctx.newId()}`); fs.mkdirSync(dir, { recursive: true });
   const file = path.join(dir, 'sheet.jpg');
   const run = (args: string[], timeoutMs: number) => o.heavy(() => runTool({ exe: ctx.resources.ffmpeg, args: ['-v', 'error', '-nostdin', '-y', '-threads', '2', ...args], cwd: dir, timeoutMs, ...(o.signal ? { signal: o.signal } : {}) }));
   const input = path.resolve(ctx.paths.media, (useMaster ? src.proxy_path ?? src.playable_path : src.playable_path) ?? src.original_path);
   for (const [i, t] of times.entries()) {
-    const vf = [ROT_FILTER[rot], `scale=${cw}:${ch}`].filter(Boolean).join(',');
+    const crop = o.face ? `scale=${w0}:${h0},crop=${faceSide}:${faceSide}:${faceX}:${faceY}` : null;
+    const vf = [ROT_FILTER[rot], crop, `scale=${cw}:${ch}`].filter(Boolean).join(',');
     await run(['-ss', sec(t + shift), '-i', input, '-frames:v', '1', '-vf', vf, '-q:v', '4', path.join(dir, `f-${String(i + 1).padStart(2, '0')}.jpg`)], 60_000);
   }
   await run(['-framerate', '1', '-i', path.join(dir, 'f-%02d.jpg'), '-vf', `tile=${cols}x${rows}`, '-frames:v', '1', '-q:v', '5', file], 60_000);

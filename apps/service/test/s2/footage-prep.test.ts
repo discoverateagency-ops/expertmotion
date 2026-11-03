@@ -195,12 +195,16 @@ describe.skipIf(!hasFull)('footage prep job (R-130 prep, R-145, R-148, R-149, R-
 
   it('media tools: media.analysis.get returns the cuts; media.frames returns a JPEG contact sheet with cells (R-149)', async () => {
     const tools = brainstormTools(s.ctx, pid, 'id') as Record<string, (i: Record<string, unknown>) => unknown>;
-    const a = tools['media.analysis.get']!({}) as { cuts: Array<{ id: string }>; masterAssetId: string };
+    const a = tools['media.analysis.get']!({}) as { cuts: Array<{ id: string; startMs: number }>; masterAssetId: string };
     expect(a.cuts.length).toBe(BURSTS.length); expect(a.masterAssetId).toBeTruthy();
     const f = await tools['media.frames']!({ cutIds: a.cuts.map((c) => c.id) }) as { imageBase64: string; cells: Array<{ atMs: number; x: number; y: number }>; cols: number; rows: number; mediaType: string };
     expect(f.mediaType).toBe('image/jpeg'); expect(f.cells.length).toBe(6); expect(f.cols).toBe(3); expect(f.rows).toBe(2);
     const buf = Buffer.from(f.imageBase64, 'base64'); expect(buf[0]).toBe(0xff); expect(buf[1]).toBe(0xd8); expect(buf.length).toBeLessThan(1_500_000);
     expect(f.cells[1]!.x).toBeGreaterThan(0);
+    // build kit S15: face crops at 3 per second over the hook cut, 400 px cells (judged for the cover and the bubble)
+    const fc = await tools['media.frames']!({ face: true }) as { cells: Array<{ atMs: number; w: number; h: number }>; imageBase64: string };
+    expect(fc.cells.length).toBeGreaterThanOrEqual(3); expect(fc.cells[0]).toMatchObject({ w: 400, h: 400 });
+    expect(fc.cells[1]!.atMs - fc.cells[0]!.atMs).toBe(333); expect(fc.cells[0]!.atMs).toBe(a.cuts[0]!.startMs);
     const r = await s.api(`/projects/${pid}/footage-analysis/frames?atMs=500,2000`);
     expect(r.status).toBe(200); expect(r.headers.get('content-type')).toContain('image/jpeg');
     const cells = JSON.parse(r.headers.get('x-expertmotion-cells')!) as { cells: unknown[]; cols: number }; expect(cells.cells.length).toBe(2); expect(cells.cols).toBe(2);
