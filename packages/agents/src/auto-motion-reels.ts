@@ -156,6 +156,18 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const totalMs = cursorMs;
   if (spec.maxDurationMs && totalMs > spec.maxDurationMs) risks.push({ code: 'too-long', severity: 'warn', message: id ? `Video ${(totalMs / 1000).toFixed(1).replace('.', ',')} dtk, lebih dari batas ${spec.maxDurationMs / 1000} dtk; buang satu potongan atau kartu.` : `The video is ${(totalMs / 1000).toFixed(1)} s, over the ${spec.maxDurationMs / 1000} s limit; drop a cut or a card.` });
   const scenes: ComposedScene[] = builds.map((b) => ({ role: b.role, startMs: b.startMs, durationMs: b.lenMs, clipDurationMs: b.lenMs, narrationMs: b.speech ? b.lenMs : 0 }));
+  // build kit S10 / channel profile `evidence`: every number on screen needs a source (scene.source or a source block) in its scene,
+  // unless the scene labels it honestly (an OPINI / ilustrasi tag); the poster and the handle are exempt
+  for (const b of builds) {
+    const s = b.s; if (s.role === 'poster' || s.role === 'hold') continue;
+    const blocks = s.blocks ?? [];
+    const texts = [textOf(s.heading ?? s.headline), ...blocks.flatMap((x) => [x.text, x.sub, x.value, x.label, x.title, x.caption, x.note, ...(x.rows ?? []).flatMap((r) => [r.title, r.sub, r.right, r.rightSub])])].filter((t): t is string => typeof t === 'string');
+    const numbers = texts.filter((t) => /\d/.test(t));
+    const hasBars = blocks.some((x) => x.kind === 'bars' || x.kind === 'stat');
+    if (!numbers.length && !hasBars) continue;
+    const sourced = !!s.source || blocks.some((x) => x.kind === 'source') || blocks.some((x) => x.kind === 'tag' && (x.tone === 'opinion' || x.tone === 'illustration'));
+    if (!sourced) risks.push({ code: 'number-without-source', severity: 'warn', message: id ? `Adegan ${b.i + 1}: angka di layar tanpa sumber (${(numbers[0] ?? 'grafik').slice(0, 40)}); tambahkan sumber + tanggal atau tag OPINI / ilustrasi.` : `Scene ${b.i + 1}: a number on screen without a source (${(numbers[0] ?? 'chart').slice(0, 40)}); add a source with its date or an OPINI / ilustrasi tag.` });
+  }
 
   // ── helpers ──
   const tone = (t: string | undefined, fallback: keyof typeof REELS.colours = 'accent2') => c[TAG_TONE[t ?? ''] ?? fallback];

@@ -433,3 +433,18 @@ describe('build kit F3 / A27: the bubble is hidden where the speaker looks down 
     expect(parts[1]!.trimBeforeMs - parts[0]!.trimBeforeMs).toBe(2000);
   });
 });
+
+describe('build kit S10: every number on screen has a source', () => {
+  const explainAt = SPEC.scenes.findIndex((s) => s.role === 'explain');
+  const withScene = (patch: Record<string, unknown>): VideoSpecT => ({ ...SPEC, scenes: SPEC.scenes.map((s, k) => (k === explainAt ? { ...s, source: undefined, ...patch } : s)) } as VideoSpecT);
+  const risky = (spec: VideoSpecT) => composed(spec).r.risks.filter((x) => x.code === 'number-without-source').map((x) => x.message);
+  it('a figure without a source or an honest tag is a warn risk naming the scene', () => {
+    const r = risky(withScene({ heading: 'Harga naik 30%', blocks: [{ kind: 'chip', text: 'naik' }] }));
+    expect(r).toHaveLength(1); expect(r[0]).toContain(`Adegan ${explainAt + 1}`);
+  });
+  it('a source block, scene.source or an OPINI / ilustrasi tag satisfies it', () => {
+    expect(risky(withScene({ heading: 'Harga naik 30%', blocks: [{ kind: 'source', text: 'Sumber: BPS, 3 Nov 2026' }] }))).toEqual([]);
+    expect(risky(withScene({ heading: 'Harga naik 30%', source: 'Sumber: BPS, 3 Nov 2026', blocks: [] }))).toEqual([]);
+    expect(risky(withScene({ heading: 'Naik 30%?', blocks: [{ kind: 'tag', text: 'OPINI', tone: 'opinion' }] }))).toEqual([]);
+  });
+});
