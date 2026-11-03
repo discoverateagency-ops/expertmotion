@@ -127,6 +127,12 @@ export function latestAnalysis(ctx: ServiceContext, projectId: string): (Footage
 }
 
 const sourceOf = (ctx: ServiceContext, a: AssetRow): string => path.resolve(ctx.paths.media, a.playable_path ?? a.original_path);
+/** Audio is measured and mastered from the Creator's ORIGINAL file: the playable copy is a lossy AAC re-encode whose priming
+ *  shifted every measured time by about 25 ms and lowered the noise floor by 3 dB (Reels 44 kit, 2026-11-03). */
+export const audioSourceOf = (ctx: ServiceContext, a: AssetRow): string => {
+  const original = path.resolve(ctx.paths.media, a.original_path);
+  return fs.existsSync(original) ? original : sourceOf(ctx, a);
+};
 const sec = (ms: number): string => (ms / 1000).toFixed(3);
 const dataUrl = (file: string): string => `data:image/jpeg;base64,${fs.readFileSync(file).toString('base64')}`;
 
@@ -157,8 +163,8 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
   // at 6 windows). Gate: >= 4 good windows, spread <= 5 ms, coarse peak >= 0.5, else EM-1500 (wrong file pair, or the camera mic was off)
   const measureSync = async (): Promise<SyncResult> => {
     j.progress(0.08, 'sync');
-    const v = await toPcm16k(sourceOf(ctx, voice), path.join(dir, 'voice16k.wav'));
-    const c = await toPcm16k(sourceOf(ctx, camera!), path.join(dir, 'camera16k.wav'));
+    const v = await toPcm16k(audioSourceOf(ctx, voice), path.join(dir, 'voice16k.wav'));
+    const c = await toPcm16k(audioSourceOf(ctx, camera!), path.join(dir, 'camera16k.wav'));
     const r = analysis.emkitSync(analysis.emkitSamples(v.pcm), analysis.emkitSamples(c.pcm));
     if (!r.ok) throw em('EM-1500', 'The two recordings could not be synchronised.', { details: { offsetS: r.offset, coarsePeak: r.coarse_peak, goodWindows: r.good_points, spreadS: r.spread_s } });
     return syncResultOf(r);
@@ -207,7 +213,7 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
 
   // ── master (FR-287): disk check, loudnorm pass 1 on the cleaned voice, one video pass, register through ingest
   let masterAssetId: string | undefined; let loudness: FootageAnalysis['loudness']; let masterOffsetMs = 0;
-  const voiceSrc = sourceOf(ctx, voice);
+  const voiceSrc = audioSourceOf(ctx, voice);
   j.progress(0.18, 'master');
   // the voice keeps −16 LUFS; a −2 dBTP ceiling leaves room for the music bed and SFX so the final mix stays ≤ −1 dBTP (QA A17)
   const ln = analysis.loudnormArgs({ targetI: -16, tp: -2.0, lra: 11 });

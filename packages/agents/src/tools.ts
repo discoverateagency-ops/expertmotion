@@ -11,14 +11,16 @@ export const WEB_TOOL_NAMES = ['web.search', 'web.fetch', 'web.images', 'web.scr
 /** ADR-041 `web.images` sources: openly licensed (Openverse + Wikimedia), Pexels stock (the Creator's key), or the pictures of a named page (quoted with their source). */
 export const WEB_IMAGE_SOURCES = ['open', 'stock', 'page'] as const;
 /** ADR-039 (Reels pipeline): footage prep + analysis reads; `media.analyze` / `media.frames` are Brainstorm (PRD) tools, `media.analysis.get` both agents'. */
-export const MEDIA_TOOL_NAMES = ['media.analyze', 'media.frames', 'media.analysis.get'] as const;
+export const MEDIA_TOOL_NAMES = ['media.analyze', 'media.frames', 'media.analysis.get', 'media.align', 'media.cutcheck', 'media.levels', 'media.retakes'] as const;
+/** Build kit SPEC §4: the measuring tools (emkit) — every cut time, word time and level an agent uses comes from one of these. */
+export const MEASURE_TOOL_NAMES = ['media.align', 'media.cutcheck', 'media.levels', 'media.retakes'] as const;
 /** FR-310 … FR-312 (ADR-041 addendum): `composition.frames` — stills of the CURRENT head Composition Model (what the Player shows) as one contact sheet; both agents. */
 export const PREVIEW_TOOL_NAME = 'composition.frames' as const;
 export const PREVIEW_FRAMES_MAX = 6;
 export const BRAINSTORM_TOOL_NAMES = ['composition.get', 'assets.list', 'catalogue.search', 'hardware.profile', 'project.settings.get', 'render.estimate', ...WEB_TOOL_NAMES, ...MEDIA_TOOL_NAMES, PREVIEW_TOOL_NAME] as const;
 export type BrainstormToolName = (typeof BRAINSTORM_TOOL_NAMES)[number];
 /** FR-080 / AI_WORKFLOW §8: the Editor Agent's read-only set = the Brainstorm set (without the prep tools) + the dry run `composition.validateOps` + `assets.probe`. */
-export const EDITOR_TOOL_NAMES = ['composition.get', 'assets.list', 'catalogue.search', 'hardware.profile', 'project.settings.get', 'render.estimate', ...WEB_TOOL_NAMES, 'media.analysis.get', 'media.analyze', 'composition.validateOps', 'assets.probe', PREVIEW_TOOL_NAME] as const;
+export const EDITOR_TOOL_NAMES = ['composition.get', 'assets.list', 'catalogue.search', 'hardware.profile', 'project.settings.get', 'render.estimate', ...WEB_TOOL_NAMES, 'media.analysis.get', 'media.analyze', ...MEASURE_TOOL_NAMES, 'composition.validateOps', 'assets.probe', PREVIEW_TOOL_NAME] as const;
 export type ToolName = (typeof EDITOR_TOOL_NAMES)[number] | BrainstormToolName;
 export const ALL_TOOL_NAMES: readonly ToolName[] = [...new Set<ToolName>([...BRAINSTORM_TOOL_NAMES, ...EDITOR_TOOL_NAMES])];
 
@@ -28,6 +30,10 @@ export const BRAINSTORM_TOOL_INPUTS: Record<ToolName, z.ZodType> = {
   'media.frames': z.object({ atMs: z.array(z.number().int().min(0)).min(1).max(12).optional(), cutIds: z.array(z.string().min(1).max(40)).min(1).max(12).optional(), rotation: z.union([z.literal(0), z.literal(90), z.literal(180), z.literal(270)]).optional() }).strict()
     .refine((v) => !!(v.atMs?.length || v.cutIds?.length), { message: 'give atMs or cutIds' }),
   'media.analysis.get': z.object({}).strict(),
+  'media.align': z.object({ pieces: z.array(z.object({ text: z.string().trim().min(1).max(600), from: z.number().min(0), to: z.number().min(0) }).strict()).min(1).max(80), overrides: z.record(z.string().max(40), z.number().int().min(1).max(20)).optional() }).strict(),
+  'media.cutcheck': z.object({ cuts: z.array(z.object({ id: z.string().max(40).optional(), from: z.number().min(0), to: z.number().min(0) }).strict()).min(1).max(80) }).strict(),
+  'media.levels': z.object({ from: z.number().min(0), to: z.number().min(0) }).strict().refine((v) => v.to > v.from && v.to - v.from <= 30, { message: 'from < to, at most 30 s' }),
+  'media.retakes': z.object({ mode: z.enum(['coarse', 'fine']).optional() }).strict(),
   'composition.frames': z.object({ atMs: z.array(z.number().int().min(0)).min(1).max(PREVIEW_FRAMES_MAX).optional(), scenes: z.boolean().optional() }).strict(),
   'composition.validateOps': z.object({ baseVersion: z.string().max(128).optional(), ops: z.array(Operation).max(200) }).strict(),
   'composition.get': z.object({}).strict(),
@@ -81,7 +87,15 @@ export const TOOL_DEFINITIONS: Record<ToolName, { description: string; inputSche
     inputSchema: { type: 'object', properties: { voiceAssetId: { type: 'string', description: 'The voice recording (audio asset id); or the video itself when it carries the speech' }, cameraAssetId: { type: 'string', description: 'The camera video asset id (optional)' }, script: { type: 'string', description: 'The script the Creator read (optional; lines are matched to takes)' }, rotation: { type: 'integer', enum: [0, 90, 180, 270], description: 'Rotate the camera picture (degrees clockwise) when it was stored sideways' } }, required: ['voiceAssetId'], additionalProperties: false } },
   'media.frames': { description: 'Look at the footage: a contact sheet of frames at the given master times or cuts (small JPEG grid; returned as an image when this model can see images, else the grid metadata). Use it to check the picture, the rotation and to pick the cover frame.',
     inputSchema: { type: 'object', properties: { atMs: { type: 'array', items: { type: 'integer' }, description: 'Master times in ms (1–12)' }, cutIds: { type: 'array', items: { type: 'string' }, description: 'Cut ids of the analysis (1–12); one frame per cut' }, rotation: { type: 'integer', enum: [0, 90, 180, 270] } }, additionalProperties: false } },
-  'media.analysis.get': { description: 'The stored footage analysis of this project: master asset, offset, cuts (id, recording times, spoken words), dropped takes, loudness, warnings. Read-only; use the cut ids in a talking-head VideoSpec.', inputSchema: NO_INPUT },
+  'media.analysis.get': { description: 'The stored footage analysis of this project: master asset, offset, cuts (id, recording times, spoken words), dropped takes, loudness, warnings, and the edit gates (sync report, noise floor, cut check of every edge, speech-rate outliers). Read-only; use the cut ids in a talking-head VideoSpec.', inputSchema: NO_INPUT },
+  'media.align': { description: 'Time subtitle words from the VOICE of the analysed recording (never from Whisper times): give pieces = sub-phrases between pauses with their EXACT spoken text and recorder seconds. Returns the words (recorder ms), a per-piece report (voiced ranges, syllables, seconds per syllable) and the rate check: a piece above 1.4x or below 0.7x the median speech rate holds words its text does not know (a repeated opening or a false start inside it) or lost words. Run it after every change to the cut list.',
+    inputSchema: { type: 'object', properties: { pieces: { type: 'array', items: { type: 'object', properties: { text: { type: 'string' }, from: { type: 'number', description: 'recorder seconds' }, to: { type: 'number', description: 'recorder seconds' } }, required: ['text', 'from', 'to'], additionalProperties: false } }, overrides: { type: 'object', description: 'Syllable counts for acronyms, numbers and loan words said aloud, e.g. {"ai":2,"24":6}' } }, required: ['pieces'], additionalProperties: false } },
+  'media.cutcheck': { description: 'Is every cut edge in silence? Grades the loudest 10 ms in the 0.1 s just outside each edge against this recording\'s noise floor: ok (room tone), breath (listen once), speech (a syllable is clipped or speech continues). Cuts in recorder seconds.',
+    inputSchema: { type: 'object', properties: { cuts: { type: 'array', items: { type: 'object', properties: { id: { type: 'string' }, from: { type: 'number' }, to: { type: 'number' } }, required: ['from', 'to'], additionalProperties: false } } }, required: ['cuts'], additionalProperties: false } },
+  'media.levels': { description: 'The voice level curve (dB every 10 ms, recorder seconds) between from and to (max 30 s): look at a join, a breath or a suspected repeat before changing a cut.',
+    inputSchema: { type: 'object', properties: { from: { type: 'number' }, to: { type: 'number' } }, required: ['from', 'to'], additionalProperties: false } },
+  'media.retakes': { description: 'Phrases of the recording that OPEN the same way (MFCC + DTW), i.e. likely attempts at one line, with the phrase spans (coarse = sentences, fine = sub-phrases). Hints for take picking, not decisions: it misses a fix that re-says only the end of a sentence.',
+    inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['coarse', 'fine'] } }, additionalProperties: false } },
   'composition.frames': { description: 'See the preview: stills of the current video (what the Creator sees in the Player) at the given times, default the middle of every scene, as one small contact sheet (an image when this model can see pictures) plus what is on screen at each time (texts, pictures, shapes, caption). Read-only.',
     inputSchema: { type: 'object', properties: { atMs: { type: 'array', items: { type: 'integer' }, description: `Composition times in ms (1–${PREVIEW_FRAMES_MAX}); omit for the middle of every scene` }, scenes: { type: 'boolean', description: 'true: add the middle of every scene' } }, additionalProperties: false } },
 };

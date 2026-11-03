@@ -14,6 +14,7 @@ const SEARCH_CATEGORIES: readonly Category[] = ['transition', 'caption', 'backgr
 import { renderServiceOf } from '../s2/render-service.js';
 import { generatorsServiceOf } from '../s2/generators-service.js';
 import { analysisSummary, contactSheet, frameTimes, latestAnalysis } from '../s2/reels/footage-prep.js';
+import { measureTools } from '../s2/reels/measure.js';
 import { s2 } from '../s2/state.js';
 import type { ServiceContext } from '../context.js';
 import type { ServiceModule } from './types.js';
@@ -213,7 +214,7 @@ export function brainstormContext(ctx: ServiceContext, project: { id: string; na
   return { project: { name: project.name, language: project.language }, tier: ctx.hooks.tier(), composition, assets, ...(pointed.length ? { targets: pointed } : {}), ...(recentEdits ? { recentEdits } : {}) };
 }
 /** The latest FootageAnalysis of a project for the agents (full cuts / words; large), or null. */
-const analysisFor = (ctx: ServiceContext, projectId: string) => { const a = latestAnalysis(ctx, projectId); return a ? { ...analysisSummary(a), cuts: a.cuts.map((c) => ({ id: c.id, line: c.lineIndex, startMs: c.startMs, endMs: c.endMs, text: c.text, words: c.words })), dropped: a.dropped, lines: a.lines, phrases: a.phrases.length, offsetMs: a.offsetMs, rotation: a.rotation, masterAssetId: a.masterAssetId ?? null, durationMs: a.durationMs } : null; };
+const analysisFor = (ctx: ServiceContext, projectId: string) => { const a = latestAnalysis(ctx, projectId); return a ? { ...analysisSummary(a), cuts: a.cuts.map((c) => ({ id: c.id, line: c.lineIndex, startMs: c.startMs, endMs: c.endMs, text: c.text, words: c.words })), dropped: a.dropped, lines: a.lines, phrases: a.phrases.length, offsetMs: a.offsetMs, rotation: a.rotation, masterAssetId: a.masterAssetId ?? null, durationMs: a.durationMs, gates: a.gates ? { sync: a.gates.sync ? { offsetS: a.gates.sync.offset, ok: a.gates.sync.ok, goodWindows: a.gates.sync.good_points, spreadS: a.gates.sync.spread_s } : null, floorDb: a.gates.floorDb, speechEdges: a.gates.cutcheck.filter((c) => c.start === "speech" || c.end === "speech").map((c) => ({ id: c.id, from: c.from, to: c.to, start: c.start, end: c.end, beforeDb: c.before_db, afterDb: c.after_db })), rateOutliers: a.gates.ratecheck.map((f) => ({ from: f.from, to: f.to, text: f.text, ratio: f.ratio_to_median, why: f.why })) } : null } : null; };
 /**
  * FR-285 … FR-287 (Reels, ADR-039): the Brainstorming Agent's media tools. Names and inputs are declared in packages/agents tools.ts
  * (`media.analyze`, `media.frames`, `media.analysis.get`); these are the Service handlers. `media.frames` returns the contact sheet
@@ -228,6 +229,7 @@ export function mediaTools(ctx: ServiceContext, projectId: string): Record<strin
       } catch (e) { return { error: { code: e instanceof EmError ? e.code : 'EM-7101', message: errorMessage(e).slice(0, 300), ...(e instanceof EmError && e.details ? { details: e.details } : {}) } }; }
     },
     'media.analysis.get': () => analysisFor(ctx, projectId),
+    ...measureTools(ctx, projectId),   // build kit SPEC §4: media.align / media.cutcheck / media.levels / media.retakes
     'media.frames': async (i) => {
       const a = latestAnalysis(ctx, projectId);
       const nums = Array.isArray(i['atMs']) ? (i['atMs'] as unknown[]).filter((t): t is number => typeof t === 'number' && t >= 0) : typeof i['atMs'] === 'number' ? [i['atMs']] : [];
