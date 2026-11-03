@@ -34,7 +34,7 @@ export const BRAINSTORM_TOOL_INPUTS: Record<ToolName, z.ZodType> = {
   'media.cutcheck': z.object({ cuts: z.array(z.object({ id: z.string().max(40).optional(), from: z.number().min(0), to: z.number().min(0) }).strict()).min(1).max(80) }).strict(),
   'media.levels': z.object({ from: z.number().min(0), to: z.number().min(0) }).strict().refine((v) => v.to > v.from && v.to - v.from <= 30, { message: 'from < to, at most 30 s' }),
   'media.retakes': z.object({ mode: z.enum(['coarse', 'fine']).optional() }).strict(),
-  'composition.frames': z.object({ atMs: z.array(z.number().int().min(0)).min(1).max(PREVIEW_FRAMES_MAX).optional(), scenes: z.boolean().optional() }).strict(),
+  'composition.frames': z.object({ atMs: z.array(z.number().int().min(0)).min(1).max(PREVIEW_FRAMES_MAX).optional(), scenes: z.boolean().optional(), review: z.enum(['scenes', 'boundaries']).optional(), page: z.number().int().min(1).max(50).optional() }).strict(),
   'composition.validateOps': z.object({ baseVersion: z.string().max(128).optional(), ops: z.array(Operation).max(200) }).strict(),
   'composition.get': z.object({}).strict(),
   'assets.list': z.object({}).strict(),
@@ -97,7 +97,7 @@ export const TOOL_DEFINITIONS: Record<ToolName, { description: string; inputSche
   'media.retakes': { description: 'Phrases of the recording that OPEN the same way (MFCC + DTW), i.e. likely attempts at one line, with the phrase spans (coarse = sentences, fine = sub-phrases). Hints for take picking, not decisions: it misses a fix that re-says only the end of a sentence.',
     inputSchema: { type: 'object', properties: { mode: { type: 'string', enum: ['coarse', 'fine'] } }, additionalProperties: false } },
   'composition.frames': { description: 'See the preview: stills of the current video (what the Creator sees in the Player) at the given times, default the middle of every scene, as one small contact sheet (an image when this model can see pictures) plus what is on screen at each time (texts, pictures, shapes, caption). Read-only.',
-    inputSchema: { type: 'object', properties: { atMs: { type: 'array', items: { type: 'integer' }, description: `Composition times in ms (1–${PREVIEW_FRAMES_MAX}); omit for the middle of every scene` }, scenes: { type: 'boolean', description: 'true: add the middle of every scene' } }, additionalProperties: false } },
+    inputSchema: { type: 'object', properties: { atMs: { type: 'array', items: { type: 'integer' }, description: `Composition times in ms (1–${PREVIEW_FRAMES_MAX}); omit for the middle of every scene` }, review: { type: 'string', enum: ['scenes', 'boundaries'], description: 'The build kit look-and-check set, computed for you: scenes = every scene at start + 12 frames, middle, end - 4 frames; boundaries = every cut at -6, -2, +2, +6 frames. Paged 6 frames per call: read pages and ask for page 2, 3 …' }, page: { type: 'integer', description: 'Page of the review set (1 = first)' }, scenes: { type: 'boolean', description: 'true: add the middle of every scene' } }, additionalProperties: false } },
 };
 /** Provider-safe tool name: providers accept [A-Za-z0-9_-] only, so `catalogue.search` is offered as `catalogue_search`. */
 export const wireToolName = (name: string): string => name.replace(/[^A-Za-z0-9_-]/g, '_');

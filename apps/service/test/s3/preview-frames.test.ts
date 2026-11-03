@@ -10,7 +10,7 @@ import { fileURLToPath } from 'node:url';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { applyOperations, createEmptyModel, deriveTiming, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
 import { health } from '../../src/modules/health.js';
-import { describeOnScreen, jpegSize, onScreenAt, previewFrameTimes, previewFramesTool, previewModel, sceneMiddles, PREVIEW_CELL_WIDTH } from '../../src/s3/preview-frames.js';
+import { describeOnScreen, jpegSize, onScreenAt, previewFrameTimes, previewFramesTool, previewModel, reviewFrameTimes, sceneMiddles, PREVIEW_CELL_WIDTH } from '../../src/s3/preview-frames.js';
 import { FIXTURES, ffmpeg, hasFfmpeg, startS2, type S2Service } from '../s2/harness.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
@@ -173,4 +173,17 @@ describe.skipIf(!realStill)('composition.frames through the real Engine still re
     console.log(`[preview-smoke] 3 stills + sheet ${sheet.length} B in ${ms} ms (incl. Chrome start), peak RSS ${Math.round(process.resourceUsage().maxRSS / 1024)} MB`);
     expect(ms).toBeLessThan(60_000);
   }, 150_000);
+});
+
+describe('composition.frames review sets (build kit S16)', () => {
+  const model = faceless('P9');
+  const t = deriveTiming(model); const f = (n: number) => Math.round((n * 1000) / 30);
+  it('scenes: every clip at start + 12 frames, middle, end - 4 frames', () => {
+    const want = model.tracks.video.flatMap((c, i) => { const a = t.clipStartMs[i]!, b = a + c.durationMs; return [a + f(12), Math.round((a + b) / 2), b - f(4)]; });
+    expect(reviewFrameTimes(model, 'scenes')).toEqual([...new Set(want)].sort((x, y) => x - y));
+  });
+  it('boundaries: every cut between two clips at -6, -2, +2, +6 frames', () => {
+    const want = model.tracks.video.slice(1).flatMap((_, k) => { const a = t.clipStartMs[k + 1]!; return [a - f(6), a - f(2), a + f(2), a + f(6)]; });
+    expect(reviewFrameTimes(model, 'boundaries')).toEqual(want);
+  });
 });

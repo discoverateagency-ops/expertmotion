@@ -1,7 +1,7 @@
 // FR-28x (Reels, DESIGN §E): the channel profile editor (scr.channel) — the channel's standing rules (format, tone, caption
 // style, CTA, handle …) as one text of at most 6 000 characters, saved as the app setting `channelProfile` (R-171) and loaded
 // into both agents' prompts. Reachable from the chat header menu, Help ▸ Profil kanal and "Jadikan profil kanal" on an attached
-// .md / .txt (the dialog then opens with that text as the draft). Copy per UI_UX_SPECIFICATION §12: labels, one hint.
+// .md / .txt / .json (the build kit channel-profile.json; the dialog then opens with that text as the draft). Copy per UI_UX_SPECIFICATION §12: labels, one hint.
 import { useRef, useState } from 'react';
 import { FileText } from 'lucide-react';
 import { useStore } from '../state/store.js';
@@ -35,7 +35,7 @@ export function ChannelProfileDialog({ onClose, draft }: { onClose: () => void; 
         {ratio && <span data-el="scr.channel.ratio" data-ratio={ratio} className="rounded-[4px] border border-em-accent/50 px-1 text-em-accent">{t('ui.scr.channel.ratio', { ratio })}</span>}
         <span className="flex-1" />
         <Button el="scr.channel.import" size={28} variant="ghost" icon={<FileText size={12} />} onClick={() => file.current?.click()}>{t('ui.scr.channel.import')}</Button>
-        <input ref={file} data-el="scr.channel.import.input" type="file" accept=".md,.markdown,.txt" hidden aria-hidden tabIndex={-1} onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
+        <input ref={file} data-el="scr.channel.import.input" type="file" accept=".md,.markdown,.txt,.json" hidden aria-hidden tabIndex={-1} onChange={(e) => { void importFile(e.target.files?.[0]); e.target.value = ''; }} />
       </div>
     </Modal>
   );

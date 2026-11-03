@@ -25,7 +25,10 @@ export const PREVIEW_RENDER_WAIT_MS = 30_000;
 /** A sheet above this is not sent as an image (the result says so); six 360 px cells are ~100 KB. */
 export const PREVIEW_IMAGE_MAX_BYTES = 1_500_000;
 
-export interface PreviewFramesInput { atMs?: number[]; scenes?: boolean }
+export interface PreviewFramesInput { atMs?: number[]; scenes?: boolean; review?: ReviewSet; page?: number }
+/** Build kit S16 frame sets: `scenes` = every clip at start + 12 frames, middle, end − 4 frames; `boundaries` = every cut between two
+ *  clips at −6, −2, +2, +6 frames (catches raw camera between graphics and half-faded overlaps). Paged by PREVIEW_FRAMES_MAX. */
+export type ReviewSet = 'scenes' | 'boundaries';
 export interface OnScreen {
   atMs: number;
   /** m:ss of `atMs`. */
@@ -71,6 +74,17 @@ export function sceneMiddles(model: CompositionModelT, max = PREVIEW_FRAMES_MAX)
   const picked = new Set<number>();
   for (let k = 0; k < max; k++) picked.add(mids[Math.round((k * (mids.length - 1)) / (max - 1))]!);
   return [...picked];
+}
+/** All times of a build kit S16 review set (composition ms, unique, sorted). */
+export function reviewFrameTimes(model: CompositionModelT, set: ReviewSet): number[] {
+  const t = deriveTiming(model); const fps = model.settings.fps; const f = (n: number) => Math.round((n * 1000) / fps);
+  const end = Math.max(0, t.durationMs - 1); const out: number[] = [];
+  model.tracks.video.forEach((c, i) => {
+    const a = t.clipStartMs[i]!, b = a + c.durationMs;
+    if (set === 'scenes') out.push(a + f(12), Math.round((a + b) / 2), b - f(4));
+    else if (i > 0) out.push(a - f(6), a - f(2), a + f(2), a + f(6));
+  });
+  return [...new Set(out.map((x) => Math.min(end, Math.max(0, x))))].sort((x, y) => x - y);
 }
 /** The times a `composition.frames` call looks at: `atMs` (clamped into the video) plus the scene middles when asked or when no times were given; unique, sorted, ≤ max. */
 export function previewFrameTimes(model: CompositionModelT, input: PreviewFramesInput, max = PREVIEW_FRAMES_MAX): number[] {
@@ -194,16 +208,22 @@ export function previewFramesTool(ctx: ServiceContext, projectId: string, deps: 
     let head: { model: CompositionModelT; versionId: string };
     try { head = ctx.hooks.composition(projectId); } catch { return { error: { code: 'EM-9003', message: 'This project has no video yet.' } }; }
     const atMs = Array.isArray(i['atMs']) ? (i['atMs'] as unknown[]).filter((x): x is number => typeof x === 'number') : typeof i['atMs'] === 'number' ? [i['atMs']] : [];
-    const times = previewFrameTimes(head.model, { atMs, ...(i['scenes'] === true ? { scenes: true } : {}) });
+    const review = i['review'] === 'scenes' || i['review'] === 'boundaries' ? i['review'] : null;
+    const all = review ? reviewFrameTimes(head.model, review) : [];
+    const pages = review ? Math.max(1, Math.ceil(all.length / PREVIEW_FRAMES_MAX)) : 1;
+    const page = review ? Math.min(pages, Math.max(1, typeof i['page'] === 'number' ? Math.round(i['page']) : 1)) : 1;
+    if (review && !all.length) return { review, page: 1, pages: 0, note: review === 'boundaries' ? 'The video has one scene: no boundaries to check.' : 'The video has no scenes yet.' };
+    const times = review ? all.slice((page - 1) * PREVIEW_FRAMES_MAX, page * PREVIEW_FRAMES_MAX) : previewFrameTimes(head.model, { atMs, ...(i['scenes'] === true ? { scenes: true } : {}) });
     const key = `${head.versionId}|${times.join(',')}`;
+    const paging = review ? { review, page, pages } : {};
     const hit = cache.get(key);
-    if (hit) return hit;
+    if (hit) return { ...hit, ...paging };
     let assets: AssetFacts[] = [];
     try { assets = ctx.hooks.assetFacts(projectId); } catch { /* names optional */ }
     try {
       const sheet = await previewFrames(ctx, projectId, head, times, assets, deps);
       cache.set(key, sheet);
-      return sheet;
+      return { ...sheet, ...paging };
     } catch (e) {
       const reason = e instanceof EmError && e.details && typeof (e.details as { reason?: unknown }).reason === 'string' ? ` (${(e.details as { reason: string }).reason})` : '';
       return { error: { code: e instanceof EmError ? e.code : 'EM-4412', message: `${errorMessage(e)}${reason}`.slice(0, 400) }, onScreen: times.map((t) => onScreenAt(head.model, t, assets)), summary: times.map((t) => describeOnScreen(onScreenAt(head.model, t, assets))) };
