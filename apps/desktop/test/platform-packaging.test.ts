@@ -102,7 +102,8 @@ describe('platform helpers (scripts/lib/platform.mjs)', () => {
   });
 });
 
-describe('prepare-engines --platform (real script, local pinned archives)', () => {
+// Linux layouts need POSIX exec bits and symlinks (EPERM on Windows without Developer Mode): run on the Linux / macOS hosts.
+describe.skipIf(process.platform === 'win32')('prepare-engines --platform (real script, local pinned archives)', () => {
   const script = join(repo, 'scripts/prepare-engines.mjs');
   /** Builds a cache with one tar.gz and one zip, as prepare-engines names cached downloads (`<sha16>-<basename>`). */
   function fixture(): { cache: string; spec: string; out: string; specObj: any } {
@@ -190,7 +191,7 @@ describe('stage-desktop --platform (real script in a scratch repo)', () => {
   }
   const stage = (r: string, ...args: string[]) => spawnSync(process.execPath, [join(r, 'scripts/stage-desktop.mjs'), ...args], { encoding: 'utf8', cwd: r });
 
-  it('stages only the Linux inputs, with exec bits, and records the target in the notices', () => {
+  it.skipIf(process.platform === 'win32')('stages only the Linux inputs, with exec bits, and records the target in the notices', () => {
     const r = fakeRepo();
     const res = stage(r, '--platform=linux', '--arch=x64');
     expect(res.status, res.stderr).toBe(0);
@@ -216,7 +217,7 @@ describe('stage-desktop --platform (real script in a scratch repo)', () => {
     expect(existsSync(join(r, 'apps/desktop/resources/engines/whisper.cpp/1/whisper-cli.exe'))).toBe(true);
     expect(existsSync(join(r, 'apps/desktop/resources/engine/compositor/remotion'))).toBe(false);
   });
-  it('refuses a Windows file in a Linux input, a wrong PLATFORM.json and missing inputs', () => {
+  it.skipIf(process.platform === 'win32')('refuses a Windows file in a Linux input, a wrong PLATFORM.json and missing inputs', () => {
     const r = fakeRepo();
     writeFileSync(join(r, 'resources/bin-linux-x64/ffmpeg.exe'), PE());
     let res = stage(r, '--platform=linux', '--check');

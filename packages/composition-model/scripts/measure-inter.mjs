@@ -1,9 +1,10 @@
 // Measures the advance widths (em) of the BUNDLED Inter faces (packages/engine/public/fonts, the files the Player and the renderer
 // load) in Remotion's Chrome Headless Shell with canvas measureText, and writes src/inter-metrics.generated.ts for the text-box
 // estimator (round 2, QA 2026-10-29 line breaks). Run on the Linux server: bash scripts/run-capped.sh node packages/composition-model/scripts/measure-inter.mjs
+import { fileURLToPath } from 'node:url';
 import http from 'node:http'; import fs from 'node:fs'; import path from 'node:path';
 import { launch, openPage } from '../../../poc/browser/cdp.mjs';
-const root = new URL('../../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const fonts = `${root}packages/engine/public/fonts`;
 const CHARS = [...Array.from({ length: 95 }, (_, i) => String.fromCharCode(32 + i)), ' ', '–', '—', '“', '”', '‘', '’', '…', '·', '±', '−', '×', '÷', '€', '£', '°', 'é', 'è', 'á', 'à', 'ó', 'í', 'ú', 'ñ', 'ü', 'ö', 'ä', '•', '→', '←', '↑', '↓', '✓'].join('');
 const WEIGHTS = [400, 500, 600, 700, 800];

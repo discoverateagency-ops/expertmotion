@@ -98,9 +98,13 @@ describe('media serving (R-040…R-043)', () => {
     expect(r.status).toBe(404); expect(await r.text()).not.toContain('secret"');
     s.ctx.db.prepare('UPDATE assets SET thumb_path = ? WHERE id = ?').run(`${p2}/${a2}/thumb.jpg`, a1);   // another project's file
     expect((await get(`/media/${g}/${a1}/thumb`)).status).toBe(404);
-    fs.symlinkSync(path.join(s.ctx.paths.data, 'secret.txt'), path.join(s.ctx.paths.media, p1, a1, 'link.jpg'));
-    s.ctx.db.prepare('UPDATE assets SET thumb_path = ? WHERE id = ?').run(`${p1}/${a1}/link.jpg`, a1);
-    expect((await get(`/media/${g}/${a1}/thumb`)).status).toBe(404);                       // symlink escape caught by realpath
+    // Windows without Developer Mode may not create symlinks (EPERM): the realpath check is then covered on the other hosts.
+    let linked = true;
+    try { fs.symlinkSync(path.join(s.ctx.paths.data, 'secret.txt'), path.join(s.ctx.paths.media, p1, a1, 'link.jpg')); } catch (e) { if ((e as NodeJS.ErrnoException).code !== 'EPERM') throw e; linked = false; }
+    if (linked) {
+      s.ctx.db.prepare('UPDATE assets SET thumb_path = ? WHERE id = ?').run(`${p1}/${a1}/link.jpg`, a1);
+      expect((await get(`/media/${g}/${a1}/thumb`)).status).toBe(404);                     // symlink escape caught by realpath
+    }
   });
 
   it('missing file → EM-1301; variant still being written → EM-6004; only GET/HEAD', async () => {

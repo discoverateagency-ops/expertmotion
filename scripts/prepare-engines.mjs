@@ -84,7 +84,9 @@ function run(cmd, args) {
 /** tar.gz / tar.bz2 with the system tar (GNU tar on Linux, bsdtar on macOS and Windows 10+): modes, including exec bits, are kept. */
 function untar(file, dest) {
   fs.mkdirSync(dest, { recursive: true });
-  run('tar', [/\.(tgz|tar\.gz)$/.test(file) ? '-xzf' : '-xjf', file, '-C', dest]);
+  // On Windows a Git Bash / MSYS GNU tar earlier on PATH reads "C:\…" as host "C" (rsh) and fails; use the system bsdtar there.
+  const winTar = process.platform === 'win32' ? path.join(process.env.SystemRoot ?? 'C:\\Windows', 'System32', 'tar.exe') : null;
+  run(winTar && fs.existsSync(winTar) ? winTar : 'tar', [/\.(tgz|tar\.gz)$/.test(file) ? '-xzf' : '-xjf', file, '-C', dest]);
 }
 function extract(file, dest) {
   if (file.endsWith('.zip')) unzip(file, dest);

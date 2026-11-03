@@ -10,12 +10,19 @@ export type DB = Database.Database;
 
 export function openRaw(file: string, keyHex: string): DB {
   const db = new Database(file);
-  db.pragma("cipher='chacha20'");
-  db.pragma(`key="x'${keyHex}'"`);
-  db.pragma('busy_timeout = 5000');
-  db.pragma('journal_mode = WAL');
-  db.pragma('foreign_keys = ON');
-  db.prepare('SELECT count(*) FROM sqlite_master').get();
+  try {
+    db.pragma("cipher='chacha20'");
+    db.pragma(`key="x'${keyHex}'"`);
+    db.pragma('busy_timeout = 5000');
+    db.pragma('journal_mode = WAL');
+    db.pragma('foreign_keys = ON');
+    db.prepare('SELECT count(*) FROM sqlite_master').get();
+  } catch (e) {
+    // Windows: an open handle locks the file, so the recovery ladder could not move a damaged database aside (EBUSY on
+    // rename) and the Service failed to start. The handle is closed before the error goes up.
+    try { db.close(); } catch { /* already closed */ }
+    throw e;
+  }
   return db;
 }
 

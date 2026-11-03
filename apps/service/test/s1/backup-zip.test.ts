@@ -1,3 +1,4 @@
+import os from 'node:os';
 import { execFileSync } from 'node:child_process';
 import crypto from 'node:crypto';
 import fs from 'node:fs';
@@ -134,7 +135,8 @@ describe('backup R-020 → restore R-021', () => {
     expect((await done('restore', right.body.jobId)).data['projectId']).toBeTruthy();
     expect(count()).toBe(before + 1);
   });
-  it('refuses folders outside the allowed roots (403 EM-8302), non-backups (EM-6302) and archives with traversal or bad hashes', async () => {
+  // The "outside" folder is made in the temp folder, which is inside the user profile on Windows (an allowed root there).
+  it.skipIf(os.tmpdir().toLowerCase().startsWith(os.homedir().toLowerCase()))('refuses folders outside the allowed roots (403 EM-8302), non-backups (EM-6302) and archives with traversal or bad hashes', async () => {
     const out = await s.json(`/projects/${pid}/backup`, { method: 'POST', json: { folder: '/etc' } });
     expect([out.status, out.body.error.code]).toEqual([403, 'EM-8302']);
     expect((await s.json(`/projects/${pid}/backup`, { method: 'POST', json: { folder: 'relative/dir' } })).body.error.code).toBe('EM-8302');

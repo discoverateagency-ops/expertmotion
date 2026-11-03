@@ -1,3 +1,4 @@
+import os from 'node:os';
 import fs from 'node:fs';
 import path from 'node:path';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
@@ -28,7 +29,8 @@ describe('assets: import guards, badges, insert, delete (no FFmpeg needed)', () 
     expect(r.status).toBe(403);
     expect((await json<{ error: { code: string } }>(r)).error.code).toBe('EM-8005');
   });
-  it('refuses paths outside the import roots, traversal and UNC paths with EM-1007', async () => {
+  // The "outside" folder is made in the temp folder, which is inside the user profile on Windows (an allowed root there).
+  it.skipIf(os.tmpdir().toLowerCase().startsWith(os.homedir().toLowerCase()))('refuses paths outside the import roots, traversal and UNC paths with EM-1007', async () => {
     const outside = tempDir('em-outside-'); fs.writeFileSync(path.join(outside, 'a.mp4'), 'x');
     for (const p of [path.join(outside, 'a.mp4'), `${src}/../${path.basename(outside)}/a.mp4`, '\\\\server\\share\\a.mp4']) {
       const r = await s.api(`/projects/${pid}/assets`, { method: 'POST', headers: shell, json: { paths: [p] } });

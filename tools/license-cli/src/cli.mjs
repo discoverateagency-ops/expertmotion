@@ -1,6 +1,7 @@
 #!/usr/bin/env node
 // expertmotion-license — Operator CLI (LICENSE_OPERATIONS.md §10). Offline only; never sends mail;
 // never prints the private key. Private keys live in files OUTSIDE the repository.
+import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import { parseArgs } from 'node:util';
@@ -276,5 +277,5 @@ export function main(argv) {
   }
 }
 
-const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(new URL(import.meta.url).pathname);
+const isMain = process.argv[1] && path.resolve(process.argv[1]) === path.resolve(fileURLToPath(new URL(import.meta.url)));
 if (isMain) process.exitCode = main(process.argv.slice(2));

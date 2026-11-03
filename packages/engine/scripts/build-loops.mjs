@@ -5,6 +5,7 @@
 // Every loop also gets a poster <name>.jpg (the frame at POSTER_S): the Catalogue Card shows it while the loop is paused. Frame 0
 // is no good — every demo starts with its entrance (text / clip not visible yet), and app:// answers without Range support, so
 // the Editor cannot seek the paused <video> to a later frame (Entry 36: "empty brown gradients" on Windows).
+import { fileURLToPath } from 'node:url';
 import { ensureBrowser, renderMedia, selectComposition } from '@remotion/renderer';
 import { execFileSync } from 'node:child_process';
 import { applyOperations, createEmptyModel } from '@expertmotion/composition-model';
@@ -14,7 +15,7 @@ import fs from 'node:fs';
 import http from 'node:http';
 import path from 'node:path';
 
-const root = new URL('../../../', import.meta.url).pathname;
+const root = fileURLToPath(new URL('../../../', import.meta.url));
 const serveUrl = path.join(root, 'resources/engine/bundle');
 const outRoot = path.join(root, 'resources/catalogue');
 const fxDir = path.join(root, 'resources/catalogue/.fixtures');
