@@ -35,6 +35,8 @@ export const REELS = Object.freeze({
   zoomA: Object.freeze([1.12, 1.2] as const), zoomB: Object.freeze([1.28, 1.36] as const), popAmount: 0.1, popMs: 400,
   /** Build kit S12 / channel profile `motion.on_camera_zoom_levels`: the on-camera punch-ins cycle through four levels. */
   zoomCycle: Object.freeze([[1.12, 1.2], [1.28, 1.36], [1.12, 1.19], [1.28, 1.35]] as const),
+  /** Build kit S12: full-page graphics push in 1.00 → 1.05 over the scene, +0.05 snaps on key numbers. */
+  graphicPushIn: Object.freeze([1, 1.05] as const), graphicSnap: 0.05,
   pauseMs: 350, blockStepMs: 600,
   palette: 'preset:palette.reels-navy', fontPair: 'preset:fontpair.poppins-inter', headingFont: 'Poppins', headingFontPreset: 'preset:font.poppins',
   colours: Object.freeze({ bg: '#0B1526', bg2: '#121F38', text: '#F4F6FB', accent: '#FFD43B', accent2: '#4DD4C4', negative: '#FF5C5C', warning: '#FFA94D', muted: '#8A97B3' }),
@@ -519,8 +521,12 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         if (cutaways.length) cutawayOps(b, cutaways);                                 // added last: in front of the chips / heading
         prevExplain = null;
       } else {
-        // explain: a designed scene, the speaker in a round bubble at the bottom, graphics above
-        add('op:scene.add', { durationMs: b.lenMs, background: 'preset:background.solid', backgroundParams: { colourA: bg } }, { kind: 'sequence' });
+        // explain: a designed scene, the speaker in a round bubble at the bottom, graphics above; build kit S12: the graphics push in
+        // slowly 1.00 → 1.05 with a +0.05 snap on each key number (stat / bars blocks, on their spoken word)
+        const snaps = (s.blocks ?? []).filter((x) => x.kind === 'stat' || x.kind === 'bars').map((x, k) => anchorRel(b, x.at, x.fallbackMs ?? k * REELS.blockStepMs, 'key number'))
+          .map((atMs) => ({ atMs, amount: REELS.graphicSnap, durationMs: REELS.popMs }));
+        add('op:scene.add', { durationMs: b.lenMs, background: 'preset:background.solid', backgroundParams: { colourA: bg },
+          graphicsZoom: { from: REELS.graphicPushIn[0], to: REELS.graphicPushIn[1], ...(snaps.length ? { pops: snaps } : {}) } }, { kind: 'sequence' });
         clipIndex++;
         playSfx(b, 'whoosh', 0, 'scene start', Infinity);
         const cutaways = cutawaysOf(b, s.blocks ?? []);                                // ADR-041: the bubble is not placed while a cutaway is on

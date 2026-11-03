@@ -75,6 +75,9 @@ export const Clip = z.object({
   crop: z.object({ left: z.number(), right: z.number(), top: z.number(), bottom: z.number() }).optional(),
   transform: ClipTransform.optional(),
   zoom: ClipZoom.optional(),
+  /** Build kit S12: a slow push-in of every graphic (texts, pictures, shapes; not video overlays) on screen while this clip plays,
+   *  about the frame centre: from → to over the clip, pops on key numbers. Absent = none. */
+  graphicsZoom: ClipZoom.optional(),
   motion: Motion.nullable(),
   effects: z.array(EffectInstance).max(3),
 });

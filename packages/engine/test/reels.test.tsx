@@ -257,3 +257,18 @@ describe('QA A16 "no cut-off text": infographic runs shrink to a floor, then wra
     expect(host.querySelector('[data-em-text]')!.textContent).toBe('≤ 300 MWe');
   });
 });
+
+describe('build kit S12: the scene graphics push-in renders as one scale on every graphic, never on video overlays', () => {
+  it('a text on a scene with graphicsZoom sits in a wrapper scaled by graphicsZoomAt; the bubble video is not wrapped', () => {
+    const m = model([
+      { op: 'op:scene.add', target: { kind: 'sequence' }, args: { durationMs: 6000, background: 'preset:background.solid', graphicsZoom: { from: 1, to: 1.05 } } },
+      { op: 'op:text.add', target: { kind: 'text' }, args: { text: 'PUSH-IN', variant: 'preset:text.title', atMs: 0, durationMs: 6000 } },
+      { op: 'op:overlay.addVideo', target: { kind: 'overlay' }, args: { assetId: 'cam', atMs: 0, durationMs: 6000, size: 260, shape: 'circle' } },
+    ] as OperationT[]);
+    const host = render(m, 90);
+    const scaled = [...host.querySelectorAll<HTMLElement>('div')].filter((d) => /scale\(1\.02/.test(d.style.transform) && d.style.transformOrigin === '50% 50%');
+    expect(scaled.length).toBeGreaterThanOrEqual(1);
+    expect(scaled.some((d) => d.textContent?.includes('PUSH-IN'))).toBe(true);
+    expect(scaled.some((d) => d.querySelector('video'))).toBe(false);
+  });
+});

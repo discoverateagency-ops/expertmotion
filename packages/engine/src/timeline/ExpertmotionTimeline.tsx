@@ -16,7 +16,7 @@ import { BackgroundLayer, VideoDim, blurredImageAssetId } from '../presets/backg
 import { SHAPES } from '../presets/shapes.js';
 import { TextElement } from '../presets/text.js';
 import { CaptionPageView } from '../presets/captions.js';
-import { clipTransformStyle, clipZoomScale, focusTransform, overlayTransform } from '../transform.js';
+import { clipTransformStyle, clipZoomScale, focusTransform, graphicsZoomAt, overlayTransform } from '../transform.js';
 import { duckedVolume } from '../audio-duck.js';
 import { gainMultiplier } from '../audio-gain.js';
 
@@ -33,6 +33,12 @@ const TimelineInner: React.FC<EngineInputProps> = ({ model, assets, quality, saf
   const ft = useMemo(() => deriveFrameTiming(model), [model]);
   const duckWindows = useMemo(() => voiceWindows(model, assets, fps), [model, assets, fps]);
   const stack = useMemo(() => visualStack(model), [model]);       // ADR-027: texts, images and shapes back → front by layer
+  // build kit S12: one push-in for every graphic of the playing scene (the same scale about the frame centre = a group zoom); video
+  // overlays (the speaker bubble, cutaway clips) and captions stay put
+  const absFrame = useCurrentFrame();
+  const hasGraphicsZoom = model.tracks.video.some((c) => c.graphicsZoom);
+  const gz = hasGraphicsZoom ? graphicsZoomAt(model.tracks.video, ft.clipStartFrames, ft.clipFrames, absFrame, fps) : 1;
+  const zoomWrap = (isVideo: boolean, node: React.ReactNode): React.ReactNode => (gz === 1 || isVideo ? node : <AbsoluteFill style={{ transform: `scale(${gz})`, transformOrigin: '50% 50%' }}>{node}</AbsoluteFill>);
   const premountFor = 2 * fps;                                 // Player default is 0; render default 2 s (REMOTION_CAPABILITY_MAP §A)
   const t = useTheme();
   // ADR-041: the picture a blurred-image background copies — per scene clip the first image overlay inside the clip's window
@@ -70,11 +76,11 @@ const TimelineInner: React.FC<EngineInputProps> = ({ model, assets, quality, saf
       {/* DOM order is the stacking order (no z-index): later siblings paint in front; captions stay on top. */}
       {stack.map((x) => 'kind' in x ? (
         <Sequence key={x.id} name={`layer-${x.layer}`} from={framesOf(x.timing.atMs, fps)} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} premountFor={premountFor}>
-          <OverlayView element={x} urls={x.kind === 'shape' ? undefined : assets[x.assetId]} layout={layout} quality={quality} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} />
+          {zoomWrap(x.kind === 'video', <OverlayView element={x} urls={x.kind === 'shape' ? undefined : assets[x.assetId]} layout={layout} quality={quality} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} />)}
         </Sequence>
       ) : (
         <Sequence key={x.id} name={`layer-${x.layer}`} from={framesOf(x.timing.atMs, fps)} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} layout="none">
-          <TextElement layer={x} layout={layout} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} />
+          {zoomWrap(false, <TextElement layer={x} layout={layout} durationInFrames={Math.max(1, framesOf(x.timing.durationMs, fps))} />)}
         </Sequence>
       ))}
       {model.tracks.caption.styleId && model.tracks.caption.pages.map((p, i) => (

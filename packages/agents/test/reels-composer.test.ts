@@ -448,3 +448,14 @@ describe('build kit S10: every number on screen has a source', () => {
     expect(risky(withScene({ heading: 'Naik 30%?', blocks: [{ kind: 'tag', text: 'OPINI', tone: 'opinion' }] }))).toEqual([]);
   });
 });
+
+describe('build kit S12: explain graphics push in 1.00 → 1.05, talk clips do not', () => {
+  it('every explain scene clip carries graphicsZoom 1 → 1.05; on-camera clips keep their own punch-in only', () => {
+    const { r, m } = composed();
+    r.scenes.forEach((s, i) => {
+      const clip = m.tracks.video[i]!;
+      if (s.role === 'explain') expect(clip.graphicsZoom).toMatchObject({ from: 1, to: 1.05 });
+      else expect(clip.graphicsZoom).toBeUndefined();
+    });
+  });
+});

@@ -44,6 +44,7 @@ const ClipLookArgs = {
   transform: z.object({ x: z.number().min(-2).max(2).optional(), y: z.number().min(-2).max(2).optional(), scale: z.number().min(0.1).max(10).optional(), rotation: z.number().min(-360).max(360).optional() }).strict().optional(),
   playbackRate: z.number().min(0.25).max(4).optional(), motion: MotionArg.optional(), effects: z.array(EffectArg).max(3).optional(),
   zoom: ClipZoom.strict().optional(),                        // ADR-039: so Duplicate / Paste keep a punch-in; absent = none
+  graphicsZoom: ClipZoom.strict().optional(),                // build kit S12: the scene's graphics push-in (1.00 → 1.05 + snaps)
 };
 /** ADR-039 op:overlay.addVideo / op:overlay.setShape pieces (strict: the model sees an EM-2102 on a typo, not a silent ignore). */
 const FocusArg = OverlayFocus.strict(), RingArg = OverlayRing.strict(), GainArg = z.array(GainSegment.strict()).max(500);

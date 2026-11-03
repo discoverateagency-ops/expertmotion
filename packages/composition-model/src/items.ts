@@ -188,6 +188,7 @@ const CLIP_FIELDS: { [K in Exclude<keyof ClipT, 'id'>]-?: (v: ClipT[K], x: ClipT
   motion: (v) => (v ? motionArg(v) : {}),
   effects: (v) => (v.length ? { effects: v.map((e) => ({ presetId: e.presetId, params: { ...structuredClone(e.params ?? {}), motion: e.motion } })) } : {}),
   zoom: (v) => opt('zoom', v),                                  // ADR-039
+  graphicsZoom: (v) => opt('graphicsZoom', v),                  // build kit S12
 };
 /** Round 2: a voice / sfx copy keeps its trim, length, volume, loop, fades and ducking (lane: the lane rule; atMs: the copy's time). */
 const AUDIO_FIELDS: { [K in Exclude<keyof AudioT, 'id' | 'atMs' | 'lane'>]-?: (v: AudioT[K], x: AudioT) => Args } = {

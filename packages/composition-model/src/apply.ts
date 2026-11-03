@@ -225,7 +225,7 @@ const isIdentity = (t: ClipTransformT) => t.x === 0 && t.y === 0 && t.scale === 
 /** ADR-039: a video overlay focus stored rounded (4 digits). */
 const focusOf = (f: { x: number; y: number; zoom: number }) => ({ x: round(f.x, 4), y: round(f.y, 4), zoom: round(f.zoom, 4) });
 type ClipLookArgsT = { volume?: number; muted?: boolean; fadeInMs?: number; fadeOutMs?: number; objectFit?: 'cover' | 'contain'; crop?: { left: number; right: number; top: number; bottom: number };
-  transform?: { x?: number; y?: number; scale?: number; rotation?: number }; playbackRate?: number; motion?: MotionArgT; effects?: Array<{ presetId: string; params?: Record<string, unknown> }>; zoom?: ClipZoomT };
+  transform?: { x?: number; y?: number; scale?: number; rotation?: number }; playbackRate?: number; motion?: MotionArgT; effects?: Array<{ presetId: string; params?: Record<string, unknown> }>; zoom?: ClipZoomT; graphicsZoom?: ClipZoomT };
 /**
  * FR-261 + round 2 (QA 2026-10-29): the look of a clip given with op:clip.insert / op:scene.add (Duplicate and Paste carry every
  * field of the source clip): sound, fades, fit / crop, frame transform, playback rate, motion and effects. Absent = the defaults.
@@ -247,6 +247,7 @@ function applyClipLook(clip: ClipT, a: ClipLookArgsT, opName: string, ctx: Apply
   }
   if (a.motion) clip.motion = motionOf(a.motion, undefined, ctx, path, warnings);
   if (a.zoom) { const z = clipZoom(a.zoom); if (z) clip.zoom = z; else delete clip.zoom; }   // ADR-039
+  if (a.graphicsZoom) { const z = clipZoom(a.graphicsZoom); if (z) clip.graphicsZoom = z; else delete clip.graphicsZoom; }   // build kit S12
   for (const e of a.effects ?? []) {
     const { motion, ...rest } = preset(e.presetId, 'effect', e.params, ctx, `${path}.args.effects`, warnings);
     const existing = clip.effects.find((x) => x.presetId === e.presetId);

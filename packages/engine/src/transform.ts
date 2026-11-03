@@ -29,6 +29,17 @@ export const DEFAULT_POP_MS = 450;
  * `to` across the clip, plus every pop (`atMs` clip-relative) as an instant push of `+amount` that settles back to 0 with a
  * critically damped spring over `durationMs` (default 450). Pure (no hooks), so the Player, the render and tests agree; 1 without a zoom.
  */
+/**
+ * Build kit S12: the graphics push-in at an ABSOLUTE frame: the clip playing then (clip start frames from deriveFrameTiming) and
+ * its `graphicsZoom` keyframes over the clip; 1 outside every clip or without a push-in.
+ */
+export function graphicsZoomAt(clips: ReadonlyArray<{ graphicsZoom?: ClipZoomT | undefined }>, starts: readonly number[], lengths: readonly number[], frame: number, fps: number): number {
+  for (let i = 0; i < clips.length; i++) {
+    const a = starts[i]!, n = lengths[i]!;
+    if (frame >= a && frame < a + n) return clipZoomScale(clips[i]!.graphicsZoom, frame - a, n, fps);
+  }
+  return 1;
+}
 export function clipZoomScale(zoom: ClipZoomT | undefined, frame: number, totalFrames: number, fps: number): number {
   if (!zoom) return 1;
   const span = Math.max(1, totalFrames - 1);

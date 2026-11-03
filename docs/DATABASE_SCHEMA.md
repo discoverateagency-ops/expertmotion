@@ -359,6 +359,7 @@ export const Clip = z.object({
   crop: z.object({ left: z.number(), right: z.number(), top: z.number(), bottom: z.number() }).optional(), // 0..1
   transform: ClipTransform.optional(),        // ADR-028: absent = identity (the picture before ADR-028); op:element.setTransform
   zoom: ClipZoom.optional(),                  // ADR-039: punch-in keyframes (op:clip.setZoom); absent = none; removed again at 1 → 1 without pops
+  graphicsZoom: ClipZoom.optional(),          // build kit S12 (ADR-042): push-in of every graphic (not video overlays) while the clip plays; absent = none
   motion: Motion.nullable(),
   effects: z.array(EffectInstance).max(3),
 });
