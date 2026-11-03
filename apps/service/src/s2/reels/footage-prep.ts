@@ -89,6 +89,24 @@ export function cleanFilterFor(filters: ReadonlySet<string>): { filter: string |
   return { filter: kept.length ? kept.join(',') : null, dropped };
 }
 
+/** Build kit S9.4 by-ear list: every join inside a line (two kept cuts of one line), every breath / speech edge, every rate outlier,
+ *  every low-confidence cut — in recorder seconds, in order. */
+export function byEarList(cuts: readonly Cut[], cutcheck: readonly analysis.CutCheck[], ratecheck: readonly analysis.RateFlag[]): analysis.ByEarItem[] {
+  const out: analysis.ByEarItem[] = [];
+  cuts.forEach((c, i) => {
+    const prev = cuts[i - 1];
+    if (prev && prev.lineIndex === c.lineIndex) out.push({ kind: 'join', cutId: c.id, atS: c.startMs / 1000, note: `line ${c.lineIndex + 1} is joined from two takes here` });
+    if (c.confidence !== 'ok') out.push({ kind: 'low-confidence', cutId: c.id, atS: c.startMs / 1000, note: `the take of line ${c.lineIndex + 1} matched the script only ${Math.round(c.coverage * 100)} %` });
+  });
+  for (const e of cutcheck) for (const side of ['start', 'end'] as const) {
+    const g = e[side]; if (g === 'ok') continue;
+    const at = side === 'start' ? e.from : e.to, db = side === 'start' ? e.before_db : e.after_db;
+    out.push({ kind: g === 'speech' ? 'speech-edge' : 'breath-edge', ...(e.id ? { cutId: String(e.id) } : {}), atS: at, note: `cut ${side} ${db} dB (floor ${e.floor_db} dB)` });
+  }
+  for (const f of ratecheck) out.push({ kind: 'rate', atS: f.from, note: `"${f.text}" at ${f.ratio_to_median}x the median speech rate: ${f.why}` });
+  return out.sort((a, b) => a.atS - b.atS);
+}
+
 /** emkit's sync report as the analysis SyncResult (ms); the full report is kept under `emkit`. */
 export function syncResultOf(r: analysis.EmkitSync): SyncResult {
   return { offsetMs: Math.round(r.offset * 1000), points: r.checks.map((c) => ({ atMs: Math.round(c.t * 1000), offsetMs: Math.round(c.offset * 1000), r: c.peak })),
@@ -330,7 +348,8 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
     if (e[side] === 'speech') warnings.push(`cut ${e.id ?? ''} ${side} at ${(side === 'start' ? e.from : e.to).toFixed(2)} s is inside speech (${side === 'start' ? e.before_db : e.after_db} dB, floor ${e.floor_db} dB): check by ear`);
   }
   for (const f of ratecheck) warnings.push(`piece ${f.from.toFixed(2)}-${f.to.toFixed(2)} s "${f.text}" is ${f.ratio_to_median}x the median speech rate: ${f.why}`);
-  const gates: analysis.PrepGates = { ...(sync?.emkit ? { sync: sync.emkit } : {}), floorDb: analysis.pyRound(floorDb, 1), cutcheck, ratecheck, finePieces: alignReports.length, coarsePhrases: phrases.length };
+  const gates: analysis.PrepGates = { ...(sync?.emkit ? { sync: sync.emkit } : {}), floorDb: analysis.pyRound(floorDb, 1), cutcheck, ratecheck, finePieces: alignReports.length, coarsePhrases: phrases.length,
+    byEar: byEarList(cuts, cutcheck, ratecheck) };
   const result: FootageAnalysis = {
     version: 1, voiceAssetId: voice.id, ...(camera ? { cameraAssetId: camera.id } : {}), ...(masterAssetId ? { masterAssetId } : {}), offsetMs, ...(sync ? { sync } : {}), rotation, rotationSource,
     phrases, words: cuts.flatMap((c) => c.words), lines: picked.lines, takes: groups, cuts, dropped: picked.dropped,

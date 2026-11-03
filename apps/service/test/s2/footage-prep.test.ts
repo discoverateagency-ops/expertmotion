@@ -20,8 +20,8 @@ import { createEgress } from '../../src/services/egress.js';
 import { GENERATOR_KINDS, type GeneratorEngines } from '../../src/s2/generators-service.js';
 import { modelsServiceOf } from '../../src/s2/models-service.js';
 import { brainstormTools } from '../../src/modules/agents.js';
-import { cleanFilterFor, frameTimes, metadataRotation, PREP_STAGE_LABELS, PREP_STAGES, latestAnalysis, type FootageAnalysis } from '../../src/s2/reels/footage-prep.js';
-import { buildCredits, textsOfPreset } from '../../src/s2/reels/credits.js';
+import { byEarList, cleanFilterFor, frameTimes, metadataRotation, PREP_STAGE_LABELS, PREP_STAGES, latestAnalysis, type FootageAnalysis } from '../../src/s2/reels/footage-prep.js';
+import { buildCredits, textsOfPreset, writeQaReport } from '../../src/s2/reels/credits.js';
 import { SFX_KINDS } from '../../src/s2/sfx-service.js';
 import { json, startS2, type S2Service } from './harness.js';
 
@@ -106,6 +106,13 @@ describe('pure helpers of the footage prep', () => {
     expect(r.ok).toBe(true);
     expect(Math.abs(r.offset * 1000 - OFFSET_MS)).toBeLessThanOrEqual(10);
   });
+  it('by-ear list (build kit S9.4): joins inside a line, breath / speech edges, rate outliers, low-confidence cuts, in time order', () => {
+    const cut = (id: string, line: number, a: number, b: number, confidence: 'ok' | 'low' = 'ok') => ({ id, lineIndex: line, startMs: a, endMs: b, text: '', words: [], spoken: [], quietStartDb: -60, quietEndDb: -60, coverage: 0.9, confidence });
+    const cuts = [cut('c1', 0, 1000, 3000), cut('c2', 0, 3500, 5000), cut('c3', 1, 8000, 9000, 'low')];
+    const cc = [{ id: 'c1', from: 1, to: 3, floor_db: -48, before_db: -45, after_db: -40, start: 'ok' as const, end: 'breath' as const }, { id: 'c3', from: 8, to: 9, floor_db: -48, before_db: -20, after_db: -47, start: 'speech' as const, end: 'ok' as const }];
+    const rf = [{ from: 6, to: 7, text: 'x y z', voiced: [], syllables: 6, voiced_s: 2, s_per_syllable: 0.33, ratio_to_median: 1.8, why: 'too slow' }];
+    expect(byEarList(cuts, cc, rf).map((x) => [x.kind, x.atS])).toEqual([['breath-edge', 3], ['join', 3.5], ['rate', 6], ['low-confidence', 8], ['speech-edge', 8]]);
+  });
   it('stage ids and Indonesian labels; prep is a generator kind', () => {
     expect([...PREP_STAGES]).toEqual(['probe', 'sync', 'master', 'phrases', 'listen', 'takes', 'timing']);
     for (const s of PREP_STAGES) expect(PREP_STAGE_LABELS[s].id.length).toBeGreaterThan(3);
@@ -171,6 +178,12 @@ describe.skipIf(!hasFull)('footage prep job (R-130 prep, R-145, R-148, R-149, R-
     expect(gates.cutcheck).toHaveLength(BURSTS.length); expect(gates.cutcheck.filter((c) => c.start === 'speech' || c.end === 'speech')).toEqual([]);
     // the synthetic bursts do not follow syllable timing, so the rate check flags some pieces here: each flag is a warning
     expect(gates.coarsePhrases).toBe(BURSTS.length); expect(gates.finePieces).toBeGreaterThanOrEqual(BURSTS.length);
+    expect(Array.isArray(gates.byEar)).toBe(true);
+    // the QA report beside a finished video: the gates and the by-ear list (build kit §2 report/gates.json)
+    const qaDir = fs.mkdtempSync(path.join(os.tmpdir(), 'em-qa-')); const qa = writeQaReport(s.ctx, pid, path.join(qaDir, 'Reel.mp4'));
+    expect(qa).toBe(path.join(qaDir, 'Reel-QA.json'));
+    const rep = JSON.parse(fs.readFileSync(qa!, 'utf8')) as { sync: { ok: boolean }; cutcheck: { edges: number; speech: number }; byEar: unknown[] };
+    expect(rep.sync.ok).toBe(true); expect(rep.cutcheck.edges).toBe(2 * BURSTS.length); expect(rep.cutcheck.speech).toBe(0);
     for (const f of gates.ratecheck) expect((res as unknown as { warnings: string[] }).warnings.some((w) => w.includes(`${f.ratio_to_median}x the median speech rate`))).toBe(true);
     expect(res.rotation).toBe(0); expect(res.rotationSource).toBe('none'); expect(res.loudness.inputI).toBeLessThan(0); expect(res.model).toBe('whisper-small-q5');
     expect(listened.at(-1)!.language).toBe('id'); expect(listened.at(-1)!.prompt).toMatch(/^SMR\.?$/); expect(listened.at(-1)!.files).toBe(BURSTS.length);   // one piece per phrase, names only, never the script

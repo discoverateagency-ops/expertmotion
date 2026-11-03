@@ -8,6 +8,7 @@ import type { CompositionModelT } from '@expertmotion/composition-model';
 import { MUSIC_LIBRARY_LICENCE, analysis, musicTrack } from '@expertmotion/models';
 import type { ServiceContext } from '../../context.js';
 import { getAsset } from '../assets-repo.js';
+import { latestAnalysis } from './footage-prep.js';
 
 /** Texts of every element rendered with `presetId` (walks the model JSON; the Reels shape presets live under tracks.shape / overlay). */
 export function textsOfPreset(model: CompositionModelT, presetId: string): string[] {
@@ -82,6 +83,24 @@ export function latestPlanCredits(ctx: ServiceContext, projectId: string): strin
 }
 
 /** `<stem>-CREDITS.txt` next to the output; returns the path or null when it could not be written (logged, never thrown). */
+/**
+ * Build kit SPEC §2 / S9.4: `<video>-QA.json` beside a finished video of a project with a footage analysis: the edit gates (sync,
+ * floor, every cut edge, rate outliers) and the by-ear list, so a reviewer sees what was measured and what to listen to.
+ */
+export function writeQaReport(ctx: ServiceContext, projectId: string, outputFile: string): string | null {
+  try {
+    const a = latestAnalysis(ctx, projectId); if (!a?.gates) return null;
+    const file = path.join(path.dirname(outputFile), `${path.basename(outputFile).replace(/\.[^.]+$/, '')}-QA.json`);
+    const g = a.gates;
+    const report = { video: path.basename(outputFile), analysisId: a.id, createdAt: ctx.now(),
+      sync: g.sync ? { ok: g.sync.ok, offsetS: g.sync.offset, goodWindows: g.sync.good_points, spreadS: g.sync.spread_s } : null, floorDb: g.floorDb,
+      cutcheck: { edges: g.cutcheck.length * 2, speech: g.cutcheck.filter((c) => c.start === 'speech' || c.end === 'speech').length, breath: g.cutcheck.filter((c) => c.start === 'breath' || c.end === 'breath').length, cuts: g.cutcheck },
+      ratecheck: g.ratecheck, byEar: g.byEar ?? [], warnings: a.warnings };
+    fs.writeFileSync(file, JSON.stringify(report, null, 1), 'utf8');
+    return file;
+  } catch (e) { ctx.log.warn({ projectId, err: String(e).slice(0, 300) }, 'qa report not written'); return null; }
+}
+
 export function writeCredits(ctx: ServiceContext, projectId: string, model: CompositionModelT, outputFile: string, extra?: readonly string[]): string | null {
   try {
     const projectName = (ctx.db.prepare('SELECT name FROM projects WHERE id = ?').get(projectId) as { name: string } | undefined)?.name;

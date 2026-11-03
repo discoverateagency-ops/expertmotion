@@ -18,7 +18,7 @@ import { defaultOutputFolder, getJob, getOutput, outputRelPath, outputRoots, pro
 import { s2 } from './state.js';
 import { engineBrowserOf, type BrowserLike } from '../services/engine-browser.js';
 import { engineStatus } from './engine-check.js';
-import { writeCredits } from './reels/credits.js';
+import { writeCredits, writeQaReport } from './reels/credits.js';
 
 /** FR-137 default filename stem: `<project>-<ratio>-<res>-<yyyymmdd-hhmm>` (the extension follows the codec). */
 export function defaultFileStem(projectName: string, profile: Pick<OutputProfileT, 'ratio' | 'resolution'>, d: Date = new Date()): string {
@@ -397,6 +397,7 @@ export class RenderService {
         await moveFile(tmpOut, outFile);
         // FR-288: CREDITS beside every finished video (music, SFX, pictures, sources); a failure here never fails the render
         const credits = f === 'mp4' || f === 'webm' || f === 'gif' ? writeCredits(ctx, input.projectId, prep.model, outFile, input.credits) : null;
+        if (f === 'mp4' || f === 'webm') writeQaReport(ctx, input.projectId, outFile);   // build kit: the gates + by-ear list beside the video
         const outputId = ctx.newId();
         let thumbRel: string | null = null;
         if (f === 'mp4' || f === 'webm' || f === 'gif') {

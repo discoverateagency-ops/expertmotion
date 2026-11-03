@@ -356,10 +356,30 @@ export async function hashFile(file: string): Promise<string> {
   await pipeline(fs.createReadStream(file, { highWaterMark: 1 << 20 }), new Transform({ transform(c: Buffer, _e, cb) { h.update(c); cb(); } }));
   return h.digest('hex');
 }
-export async function moveFile(src: string, dst: string): Promise<void> {
+/** SHA-256 of a file (streamed). */
+export async function fileSha256(file: string): Promise<string> {
+  const h = crypto.createHash('sha256'); await pipeline(fs.createReadStream(file), new Transform({ transform(chunk, _e, cb) { h.update(chunk); cb(); } }));
+  return h.digest('hex');
+}
+/**
+ * Moves a finished file. Across drives (EXDEV: the Creator's output folder on another disk, a synced folder) it is a copy, and a
+ * copy is only trusted after its hash equals the source's, checked again after a short wait (build kit S17.4: a copy into a synced
+ * folder once delivered the PREVIOUS version). The source is removed only then; a mismatch is retried once, then EM-3204.
+ */
+export async function moveFile(src: string, dst: string, o: { settleMs?: number } = {}): Promise<void> {
   try { await fs.promises.rename(src, dst); } catch (e) {
     if ((e as NodeJS.ErrnoException).code !== 'EXDEV') throw e;
-    await pipeline(fs.createReadStream(src), fs.createWriteStream(dst, { flags: 'wx' })); await fs.promises.rm(src, { force: true });
+    const want = await fileSha256(src);
+    for (let attempt = 0; ; attempt++) {
+      await fs.promises.rm(dst, { force: true });
+      await pipeline(fs.createReadStream(src), fs.createWriteStream(dst, { flags: 'wx' }));
+      const first = await fileSha256(dst);
+      await new Promise((r) => setTimeout(r, o.settleMs ?? 2000));
+      const again = await fileSha256(dst);
+      if (first === want && again === want) break;
+      if (attempt >= 1) throw new EmError('EM-3204', 'The finished file could not be saved correctly.', { details: { reason: 'copy-hash-mismatch', name: path.basename(dst) } });
+    }
+    await fs.promises.rm(src, { force: true });
   }
 }
 
