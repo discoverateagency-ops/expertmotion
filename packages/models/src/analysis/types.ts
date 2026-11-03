@@ -1,5 +1,6 @@
 // Footage analysis types (FR-280 … FR-284, ADR-039): the result of the Footage prep job — pure data, stored as JSON on
 // `footage_analyses` and handed to the composer. Times are RECORDING time (the voice recorder's clock) in ms unless named.
+import type { CutCheck, EmkitSync, RateFlag } from './emkit.js';
 
 export interface SyncPoint { atMs: number; offsetMs: number; r: number }
 /** Camera ↔ recorder offset. Positive `offsetMs` = `other` (the camera) started before `ref` (the recorder). */
@@ -12,7 +13,11 @@ export interface SyncResult {
   /** 0..1 — coarse correlation peak against the background plus agreement of the points. */
   confidence: number;
   coarse: { offsetMs: number; r: number };
+  /** The emkit sync report (seconds, every refine window, the gate) when emkit measured it (build kit S3). */
+  emkit?: EmkitSync;
 }
+/** The deterministic edit gates of the prep (build kit S9): the room's floor, every cut edge graded, the speech-rate outliers. */
+export interface PrepGates { sync?: EmkitSync; floorDb: number; cutcheck: CutCheck[]; ratecheck: RateFlag[]; finePieces: number; coarsePhrases: number }
 
 export interface Phrase { index: number; fromMs: number; toMs: number; durationMs: number }
 export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number }
@@ -55,4 +60,5 @@ export interface FootageAnalysis {
   phrases: Phrase[]; words: TimedWord[];
   lines: ScriptLine[]; takes: TakeGroup[]; cuts: Cut[]; dropped: Dropped[];
   loudness?: { inputI: number; inputTp: number; outputI?: number }; durationMs: number; model: string; warnings: string[];
+  gates?: PrepGates;
 }

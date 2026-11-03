@@ -49,5 +49,6 @@ export function loudnormArgs(t: LoudnormTarget = {}): { target: Required<Loudnor
 
 /** The filters of voiceCleanFilter(), each present in the LGPL FFmpeg build (checked with `ffmpeg -filters`, 2026-10-31). */
 export const VOICE_CLEAN_FILTERS: readonly string[] = ['highpass', 'equalizer', 'afftdn', 'agate'];
-/** Voice clean-up for a phone / camera recording: rumble cut, a dip at the boxy 280 Hz band, FFT denoise, a gentle gate. */
-export const voiceCleanFilter = (): string => 'highpass=f=90,equalizer=f=280:t=q:w=1.5:g=-3,afftdn=nf=-25,agate=threshold=0.02:ratio=2:attack=5:release=120';
+/** Voice clean-up for a phone / camera recording: rumble cut, a one-octave dip at the boxy 280 Hz band, FFT denoise, a soft gate —
+ *  the exact chain of the approved Reels 13–46 (build kit SPEC S4; loudnorm follows it). */
+export const voiceCleanFilter = (): string => 'highpass=f=90,equalizer=f=280:width_type=o:width=1.2:g=-3,afftdn=nr=12:nf=-50:tn=1,agate=threshold=0.02:ratio=3:range=0.25:attack=5:release=90:knee=4';

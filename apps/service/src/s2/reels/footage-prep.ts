@@ -42,7 +42,7 @@ export interface PrepInput {
 /** Speech budget for the picked takes: a Reel stays under 60 s, and the silent pieces (source card ≈ 3 s, hold ≈ 1.2 s, poster ≈ 3.5 s) take
  *  about 8 s of it, so extra lines that would push the speech past 52 s are dropped (the brief's own cap wins when given). */
 export const DEFAULT_MAX_TOTAL_MS = 52_000;
-const HOP_MS = 10; const JOIN_GAP_MS = 2000; const JOIN_PAD_MS = 150; const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
+const HOP_MS = 10; const ROTATIONS: readonly Rotation[] = [0, 90, 180, 270];
 const ROT_FILTER: Record<Rotation, string | null> = { 0: null, 90: 'transpose=1', 180: 'hflip,vflip', 270: 'transpose=2' };
 
 /** What the generator service lends the job: ffmpeg under the heavy lock, Asset registration through ingest, the whisper engine step. */
@@ -89,6 +89,36 @@ export function cleanFilterFor(filters: ReadonlySet<string>): { filter: string |
   return { filter: kept.length ? kept.join(',') : null, dropped };
 }
 
+/** emkit's sync report as the analysis SyncResult (ms); the full report is kept under `emkit`. */
+export function syncResultOf(r: analysis.EmkitSync): SyncResult {
+  return { offsetMs: Math.round(r.offset * 1000), points: r.checks.map((c) => ({ atMs: Math.round(c.t * 1000), offsetMs: Math.round(c.offset * 1000), r: c.peak })),
+    driftMs: Math.round((r.spread_s ?? 0) * 1000), confidence: r.ok ? 1 : r.coarse_peak, coarse: { offsetMs: Math.round(r.coarse * 1000), r: r.coarse_peak }, emkit: r };
+}
+/** A cut split at its pauses (the fine spans inside it) into align pieces: every word goes to the piece its heard start falls in,
+ *  in order; a piece without words joins its neighbour (build kit S9.2). */
+export function cutPieces(c: Pick<Cut, 'startMs' | 'endMs' | 'words'>, fine: readonly analysis.EmkitSpan[]): analysis.AlignPiece[] {
+  const a = c.startMs / 1000, b = c.endMs / 1000;
+  const inside = fine.map(([s, e]) => [Math.max(a, s), Math.min(b, e)] as analysis.EmkitSpan).filter(([s, e]) => e - s > 0.05);
+  // the pieces cover the cut; each boundary sits in the middle of the pause between two fine spans
+  const bounds = [a, ...inside.slice(1).map(([s], i) => (inside[i]![1] + s) / 2), b];
+  const pieces: Array<{ from: number; to: number; words: string[] }> = bounds.slice(0, -1).map((f, i) => ({ from: f, to: bounds[i + 1]!, words: [] }));
+  if (!pieces.length || !c.words.length) return [];
+  let k = 0;
+  for (const w of c.words) {
+    const t = w.fromMs / 1000;
+    while (k + 1 < pieces.length && t >= pieces[k + 1]!.from) k++;
+    pieces[k]!.words.push(w.text);
+  }
+  const merged: Array<{ from: number; to: number; words: string[] }> = [];
+  for (const p of pieces) {
+    const last = merged[merged.length - 1];
+    if (!p.words.length && last) last.to = p.to;
+    else if (last && !last.words.length) { last.to = p.to; last.words = p.words; }
+    else merged.push({ ...p });
+  }
+  return merged.filter((p) => p.words.length).map((p) => ({ text: p.words.join(' '), from: analysis.pyRound(p.from, 3), to: analysis.pyRound(p.to, 3) }));
+}
+
 /** The newest stored analysis of a project (R-145), or undefined. */
 export function latestAnalysis(ctx: ServiceContext, projectId: string): (FootageAnalysis & { id: string; createdAt: string }) | undefined {
   const r = ctx.db.prepare('SELECT id, json, created_at FROM footage_analyses WHERE project_id = ? ORDER BY created_at DESC, id DESC LIMIT 1').get(projectId) as { id: string; json: string; created_at: string } | undefined;
@@ -123,16 +153,15 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
     await ff(['-i', src, '-vn', '-map', '0:a:0', ...(af ? ['-af', af] : []), '-ac', '1', '-ar', '16000', '-c:a', 'pcm_s16le', '-f', 'wav', out], Math.max(60_000, 2 * durationMs));
     return analysis.readWav16(fs.readFileSync(out));
   };
-  // sync (FR-285): both tracks to 16 kHz mono, envelope cross-correlation; EM-1500 below confidence 0.5
+  // sync (FR-285, build kit S3): both tracks to 16 kHz mono, emkit sync (loudness cross-correlation, then the band-passed waveform
+  // at 6 windows). Gate: >= 4 good windows, spread <= 5 ms, coarse peak >= 0.5, else EM-1500 (wrong file pair, or the camera mic was off)
   const measureSync = async (): Promise<SyncResult> => {
     j.progress(0.08, 'sync');
     const v = await toPcm16k(sourceOf(ctx, voice), path.join(dir, 'voice16k.wav'));
     const c = await toPcm16k(sourceOf(ctx, camera!), path.join(dir, 'camera16k.wav'));
-    // the lag search never exceeds half the shorter recording (a near-full lag has almost no overlap and correlates spuriously)
-    const maxLagMs = Math.max(1000, Math.min(15000, Math.floor(Math.min(v.pcm.length, c.pcm.length) / 16 / 2)));
-    const r = analysis.syncOffset(v.pcm, c.pcm, 16000, { maxLagMs });
-    if (r.confidence < 0.5) throw em('EM-1500', 'The two recordings could not be synchronised.', { details: { confidence: r.confidence, offsetMs: r.offsetMs } });
-    return r;
+    const r = analysis.emkitSync(analysis.emkitSamples(v.pcm), analysis.emkitSamples(c.pcm));
+    if (!r.ok) throw em('EM-1500', 'The two recordings could not be synchronised.', { details: { offsetS: r.offset, coarsePeak: r.coarse_peak, goodWindows: r.good_points, spreadS: r.spread_s } });
+    return syncResultOf(r);
   };
 
   // ── probe: rotation from metadata, the Creator, or the orientation heuristic (FR-286)
@@ -227,7 +256,19 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
   const raw = await toPcm16k(voiceSrc, path.join(dir, 'raw16k.wav'));
   const cleaned = audioFilter ? await toPcm16k(voiceSrc, path.join(dir, 'clean16k.wav'), audioFilter) : raw;
   const env = analysis.makeEnvelope(raw.pcm, 16000, HOP_MS);
-  const phrases = analysis.findPhrases(env, { mergeGapMs: 250, minMs: 500 });
+  // build kit S5: coarse spans (whole sentences, no start filter: a skipped first second lost the Reels 46 hook) for listening and
+  // take grouping, fine spans (sub-phrases between pauses) for the subtitle pieces and the rate check
+  const rawX = analysis.emkitSamples(raw.pcm);
+  const toPhrase = ([a, b]: analysis.EmkitSpan, index: number): analysis.Phrase => ({ index, fromMs: Math.round(a * 1000), toMs: Math.round(b * 1000), durationMs: Math.round((b - a) * 1000) });
+  const fine = analysis.emkitPhrases(rawX, 'fine');
+  // a coarse span's edges come from the fine spans inside it (cut edges are fine-span based, S8.5; the coarse curve's centred
+  // average reads the file's first frames as loud and can start the first phrase at 0.00 s)
+  const phrases = analysis.emkitPhrases(rawX, 'coarse').map(([a, b]): analysis.EmkitSpan => {
+    const inside = fine.filter(([s, e]) => e > a && s < b);
+    return inside.length ? [Math.max(a, inside[0]![0]), Math.min(b, inside[inside.length - 1]![1])] : [a, b];
+  }).map(toPhrase);
+  // cut edges are graded against this room's noise floor (F22: a fixed -43 dB failed good cuts in a noisier room)
+  const floorDb = analysis.npPercentile(analysis.dbfs(rawX), 10);
   if (!phrases.length) throw em('EM-1501', 'No voice phrases were found in the recording.', { details: { durationMs } });
   const cleanedMs = Math.round((Math.min(raw.pcm.length, cleaned.pcm.length) / 16000) * 1000);
 
@@ -235,7 +276,10 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
   // whisper-cli run (word level, names-only prompt); a piece's word time + the piece start = recording time, so a recogniser's
   // timestamp drift in a long joined file cannot bleed words across phrases (real-kit run 5). `analysis.mapJoinedWords` stays unused.
   j.progress(0.68, 'listen');
-  const plan = analysis.joinPlan(phrases, { gapMs: JOIN_GAP_MS, padMs: JOIN_PAD_MS, durationMs: cleanedMs });
+  // build kit S7: every piece with a 0.5 s lead-in and a 0.35 s tail that never cross into the neighbour (Whisper drops or mangles
+  // the first word after silence, F9); each piece is heard on its own (no joined-run bleed between pieces, F10)
+  const plan = { pieces: analysis.emkitJoinForListening(rawX.subarray(0, Math.round((cleanedMs / 1000) * 16000)), phrases.map((p) => [p.fromMs / 1000, p.toMs / 1000] as analysis.EmkitSpan)).map
+    .map((m) => ({ index: m.i, recFromMs: Math.max(0, Math.round(m.rec_start * 1000)), recToMs: Math.min(cleanedMs, Math.round(m.rec_end * 1000)) })) };
   const piecesDir = path.join(dir, 'pieces'); fs.mkdirSync(piecesDir, { recursive: true });
   const at = (ms: number) => Math.min(cleaned.pcm.length, Math.round((ms / 1000) * 16000));
   const wavPaths = plan.pieces.map((pc, i) => { const f = path.join(piecesDir, `p-${String(i + 1).padStart(2, '0')}.wav`); fs.writeFileSync(f, analysis.writeWav16(cleaned.pcm.slice(at(pc.recFromMs), at(pc.recToMs)), 16000)); return f; });
@@ -253,7 +297,7 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
   const maxTotalMs = input.maxTotalMs ?? DEFAULT_MAX_TOTAL_MS;
   // the recognition prompt's names (acronyms, brands) also spell the extra lines ("data senter" → "data center")
   const vocabulary = prompt ? prompt.split(/[,.]\s*/).flatMap((w) => w.split(/\s+/)).filter(Boolean) : [];
-  const picked = analysis.pickTakes(groups, { maxTotalMs, padBeforeMs: 120, padAfterMs: 150, env, phraseWords, phrases, vocabulary });
+  const picked = analysis.pickTakes(groups, { maxTotalMs, padBeforeMs: 120, padAfterMs: 150, env, phraseWords, phrases, vocabulary, quietDb: floorDb + 6 });
   warnings.push(...picked.warnings);
   const lineOf = (c: Cut) => picked.lines.find((l) => l.index === c.lineIndex);
   if (scriptLines.length && !picked.cuts.some((c) => lineOf(c)?.source === 'script')) throw em('EM-1502', 'The script does not match the recording.', { details: { lines: scriptLines.length, phrases: phrases.length } });
@@ -261,15 +305,30 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
 
   // ── timing (FR-285): words spread by syllables over the voiced parts of each cut, the recogniser's times as the guide
   j.progress(0.95, 'timing');
+  // build kit S9 / S11: every cut is split at its pauses (fine spans) into pieces with their own words; emkit align times each
+  // word from the voice (Whisper gives the words only); the rate check finds pieces holding words their text does not know about
+  // (a hidden repeat, F1); the cut check grades every edge against the floor
+  const curve = analysis.energyDb(rawX, 0.025, 3);
+  const alignReports: analysis.AlignReport[] = [];
   const cuts: Cut[] = picked.cuts.map((c) => {
-    const voiced = analysis.voicedRanges(env, { fromMs: c.startMs, toMs: c.endMs, minPauseMs: 120 });
-    const timed = analysis.timeWordsBySyllables(c.words.map((w) => w.text), voiced, { guide: c.words, fallback: { fromMs: c.startMs, toMs: c.endMs } });
-    return { ...c, words: timed.length === c.words.length ? timed : c.words };
+    const pieces = cutPieces(c, fine);
+    if (!pieces.length) return c;
+    const { words, report } = analysis.alignOnCurve(curve, pieces);
+    alignReports.push(...report);
+    if (words.length !== c.words.length) return c;
+    return { ...c, words: words.map((w, i) => ({ ...c.words[i]!, fromMs: w.startMs, toMs: w.endMs })) };
   });
+  const cutcheck = analysis.emkitCutcheck(rawX, cuts.map((c) => ({ id: c.id, from: c.startMs / 1000, to: c.endMs / 1000 })));
+  const ratecheck = analysis.emkitRatecheck(alignReports);
+  for (const e of cutcheck) for (const side of ['start', 'end'] as const) {
+    if (e[side] === 'speech') warnings.push(`cut ${e.id ?? ''} ${side} at ${(side === 'start' ? e.from : e.to).toFixed(2)} s is inside speech (${side === 'start' ? e.before_db : e.after_db} dB, floor ${e.floor_db} dB): check by ear`);
+  }
+  for (const f of ratecheck) warnings.push(`piece ${f.from.toFixed(2)}-${f.to.toFixed(2)} s "${f.text}" is ${f.ratio_to_median}x the median speech rate: ${f.why}`);
+  const gates: analysis.PrepGates = { ...(sync?.emkit ? { sync: sync.emkit } : {}), floorDb: analysis.pyRound(floorDb, 1), cutcheck, ratecheck, finePieces: alignReports.length, coarsePhrases: phrases.length };
   const result: FootageAnalysis = {
     version: 1, voiceAssetId: voice.id, ...(camera ? { cameraAssetId: camera.id } : {}), ...(masterAssetId ? { masterAssetId } : {}), offsetMs, ...(sync ? { sync } : {}), rotation, rotationSource,
     phrases, words: cuts.flatMap((c) => c.words), lines: picked.lines, takes: groups, cuts, dropped: picked.dropped,
-    ...(loudness ? { loudness } : {}), durationMs, model: d.modelKey, warnings,
+    ...(loudness ? { loudness } : {}), durationMs, model: d.modelKey, warnings, gates,
   };
   const id = ctx.newId();
   ctx.db.prepare('INSERT INTO footage_analyses (id, project_id, voice_asset_id, camera_asset_id, master_asset_id, json, created_at) VALUES (?,?,?,?,?,?,?)')

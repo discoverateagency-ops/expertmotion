@@ -53,7 +53,7 @@ describe('analysis/loudness', () => {
     expect(A.loudnormArgs({ targetI: -14, tp: -1, lra: 7 }).applyFilter({ integratedLufs: -20, truePeakDb: -3, lra: 5 })).toBe('loudnorm=I=-14:TP=-1:LRA=7:measured_I=-20:measured_TP=-3:measured_LRA=5:measured_thresh=-30:offset=0:linear=true:print_format=summary');
   });
   it('voiceCleanFilter is the documented chain and names every filter it uses', () => {
-    expect(A.voiceCleanFilter()).toBe('highpass=f=90,equalizer=f=280:t=q:w=1.5:g=-3,afftdn=nf=-25,agate=threshold=0.02:ratio=2:attack=5:release=120');
+    expect(A.voiceCleanFilter()).toBe('highpass=f=90,equalizer=f=280:width_type=o:width=1.2:g=-3,afftdn=nr=12:nf=-50:tn=1,agate=threshold=0.02:ratio=3:range=0.25:attack=5:release=90:knee=4');
     const used = A.voiceCleanFilter().split(',').map((f) => f.split('=')[0]);
     expect(used).toEqual([...A.VOICE_CLEAN_FILTERS]);
   });

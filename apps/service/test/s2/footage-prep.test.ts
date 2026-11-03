@@ -26,8 +26,8 @@ import { SFX_KINDS } from '../../src/s2/sfx-service.js';
 import { json, startS2, type S2Service } from './harness.js';
 
 const ROOT = path.resolve(fileURLToPath(new URL('.', import.meta.url)), '../../../..');
-const FULL_FFMPEG = [path.join(ROOT, 'resources/bin-linux-x64/ffmpeg'), '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg'].find((p) => fs.existsSync(p));
-const FULL_FFPROBE = FULL_FFMPEG ? path.join(path.dirname(FULL_FFMPEG), 'ffprobe') : undefined;
+const FULL_FFMPEG = [path.join(ROOT, 'resources/bin-win32-x64/ffmpeg.exe'), path.join(ROOT, 'resources/bin-linux-x64/ffmpeg'), '/home/andre/em-win-deps/ffmpeg-linux-lgpl/ffmpeg-n8.1-latest-linux64-lgpl-8.1/bin/ffmpeg'].find((p) => fs.existsSync(p));
+const FULL_FFPROBE = FULL_FFMPEG ? path.join(path.dirname(FULL_FFMPEG), process.platform === 'win32' ? 'ffprobe.exe' : 'ffprobe') : undefined;
 const hasFull = (() => { try { if (!FULL_FFMPEG || !FULL_FFPROBE) return false; execFileSync(FULL_FFMPEG, ['-version'], { stdio: 'ignore' }); return true; } catch { return false; } })();
 
 const SR = 16000; const OFFSET_MS = 1300; const VOICE_MS = 14_000; const CAMERA_MS = 15_600;
@@ -37,11 +37,16 @@ const BURSTS: Array<[number, number, number, number]> = [[500, 1700, 170, 5], [2
 function speechWav(totalMs: number, shiftMs: number, noise: number): Buffer {
   const n = Math.round((SR * totalMs) / 1000); const data = Buffer.alloc(n * 2);
   let seed = 7; const rnd = () => { seed = (seed * 1103515245 + 12345) & 0x7fffffff; return seed / 0x7fffffff - 0.5; };
+  // each burst also carries its own seeded noise (the same samples in both tracks): real speech is aperiodic, and a pure tone
+  // would let the waveform refine of the sync (build kit S3) lock onto a neighbouring period
+  let cur: (typeof BURSTS)[number] | undefined; let bSeed = 0; const bRnd = () => { bSeed = (bSeed * 1664525 + 1013904223) >>> 0; return bSeed / 0xffffffff - 0.5; };
   for (let i = 0; i < n; i++) {
-    const ms = (i / SR) * 1000; const t = i / SR;
+    const ms = (i / SR) * 1000;
     const b = BURSTS.find(([a, e]) => ms >= a + shiftMs && ms < e + shiftMs);
+    if (b !== cur) { cur = b; bSeed = b ? 977 * (BURSTS.indexOf(b) + 1) : 0; }
+    const t = b ? (i - Math.round(((b[0] + shiftMs) / 1000) * SR)) / SR : 0;   // time inside the burst: the same content in both tracks
     const wobble = b ? 0.6 + 0.4 * Math.sin(2 * Math.PI * b[3] * t) : 0;
-    const v = b ? wobble * (Math.sin(2 * Math.PI * b[2] * t) * 0.5 + Math.sin(2 * Math.PI * b[2] * 1.7 * t) * 0.3 + Math.sin(2 * Math.PI * 1200 * t) * 0.15) * 9000 : 0;
+    const v = b ? wobble * (Math.sin(2 * Math.PI * b[2] * t) * 0.5 + Math.sin(2 * Math.PI * b[2] * 1.7 * t) * 0.3 + Math.sin(2 * Math.PI * 1200 * t) * 0.15 + bRnd() * 0.6) * 9000 : 0;
     data.writeInt16LE(Math.max(-32767, Math.min(32767, Math.round(v + rnd() * noise))), i * 2);
   }
   const h = Buffer.alloc(44);
@@ -81,7 +86,7 @@ describe('pure helpers of the footage prep', () => {
     expect(frameTimes(undefined, { count: 4, fromMs: 0 })).toEqual([7500, 22_500, 37_500, 52_500]);
   });
   it('cleanFilterFor drops filters the ffmpeg build lacks; loudnorm JSON is parsed from stderr', () => {
-    expect(cleanFilterFor(new Set(['highpass', 'equalizer', 'afftdn', 'agate']))).toEqual({ filter: 'highpass=f=90,equalizer=f=280:t=q:w=1.5:g=-3,afftdn=nf=-25,agate=threshold=0.02:ratio=2:attack=5:release=120', dropped: [] });
+    expect(cleanFilterFor(new Set(['highpass', 'equalizer', 'afftdn', 'agate']))).toEqual({ filter: analysis.voiceCleanFilter(), dropped: [] });
     expect(cleanFilterFor(new Set(['highpass']))).toEqual({ filter: 'highpass=f=90', dropped: ['equalizer', 'afftdn', 'agate'] });
     expect(cleanFilterFor(new Set())).toEqual({ filter: null, dropped: ['highpass', 'equalizer', 'afftdn', 'agate'] });
     const m = analysis.parseEbur128('[Parsed_loudnorm_1 @ 0x1] \n{\n\t"input_i" : "-23.52",\n\t"input_tp" : "-6.10",\n\t"input_lra" : "9.80",\n\t"input_thresh" : "-33.90",\n\t"output_i" : "-16.0",\n\t"target_offset" : "0.42"\n}\n');
@@ -93,6 +98,13 @@ describe('pure helpers of the footage prep', () => {
     const toPcm = (d: Uint8Array) => new Int16Array(d.buffer, d.byteOffset, Math.floor(d.byteLength / 2));
     const r = analysis.syncOffset(toPcm(v.data), toPcm(c.data), SR, { maxLagMs: 5000 });
     expect(Math.abs(r.offsetMs - OFFSET_MS)).toBeLessThanOrEqual(30); expect(r.confidence).toBeGreaterThanOrEqual(0.5);
+  });
+  it('emkitSync (build kit S3) on the same synthetic tracks', () => {
+    const v = parseWav(speechWav(VOICE_MS, 0, 40)), c = parseWav(speechWav(CAMERA_MS, OFFSET_MS, 400));
+    const toPcm = (d: Uint8Array) => new Int16Array(d.buffer, d.byteOffset, Math.floor(d.byteLength / 2));
+    const r = analysis.emkitSync(analysis.emkitSamples(toPcm(v.data)), analysis.emkitSamples(toPcm(c.data)));
+    expect(r.ok).toBe(true);
+    expect(Math.abs(r.offset * 1000 - OFFSET_MS)).toBeLessThanOrEqual(10);
   });
   it('stage ids and Indonesian labels; prep is a generator kind', () => {
     expect([...PREP_STAGES]).toEqual(['probe', 'sync', 'master', 'phrases', 'listen', 'takes', 'timing']);
@@ -153,6 +165,13 @@ describe.skipIf(!hasFull)('footage prep job (R-130 prep, R-145, R-148, R-149, R-
     expect(res.cuts[0]!.startMs).toBeGreaterThanOrEqual(BURSTS[0]![0] - 120 - 150 - 20); expect(res.cuts[0]!.startMs).toBeLessThanOrEqual(BURSTS[0]![0]);
     expect(res.cuts[0]!.endMs).toBeGreaterThanOrEqual(BURSTS[0]![1]); expect(res.cuts[0]!.endMs).toBeLessThanOrEqual(BURSTS[0]![1] + 150 + 150 + 20);
     for (const c of res.cuts) for (const w of c.words) { expect(w.fromMs).toBeGreaterThanOrEqual(c.startMs); expect(w.toMs).toBeLessThanOrEqual(c.endMs); }
+    // build kit S3 / S9 gates stored with the analysis: emkit sync ok, every cut edge graded against the floor, no rate outlier
+    const gates = (res as unknown as { gates: analysis.PrepGates }).gates;
+    expect(gates.sync?.ok).toBe(true); expect(Math.abs(gates.sync!.offset * 1000 - OFFSET_MS)).toBeLessThanOrEqual(10);
+    expect(gates.cutcheck).toHaveLength(BURSTS.length); expect(gates.cutcheck.filter((c) => c.start === 'speech' || c.end === 'speech')).toEqual([]);
+    // the synthetic bursts do not follow syllable timing, so the rate check flags some pieces here: each flag is a warning
+    expect(gates.coarsePhrases).toBe(BURSTS.length); expect(gates.finePieces).toBeGreaterThanOrEqual(BURSTS.length);
+    for (const f of gates.ratecheck) expect((res as unknown as { warnings: string[] }).warnings.some((w) => w.includes(`${f.ratio_to_median}x the median speech rate`))).toBe(true);
     expect(res.rotation).toBe(0); expect(res.rotationSource).toBe('none'); expect(res.loudness.inputI).toBeLessThan(0); expect(res.model).toBe('whisper-small-q5');
     expect(listened.at(-1)!.language).toBe('id'); expect(listened.at(-1)!.prompt).toMatch(/^SMR\.?$/); expect(listened.at(-1)!.files).toBe(BURSTS.length);   // one piece per phrase, names only, never the script
     // the master: a video Asset of the project, 320x240 (short side 240 for the test), ~6 s, with the voice's audio, ingested with proxy/thumb/waveform
