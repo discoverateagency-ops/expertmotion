@@ -12,7 +12,7 @@ import type { AssetDto } from '../api/types.js';
 import { Badge, Button, IconButton, Popover, Progress, Spinner, cx } from '../components/ui.js';
 import { emptyBatch, nextImportBatch, type ImportBatch } from './import-batch.js';
 import { formatBytes, formatDuration } from '../i18n/index.js';
-import { footagePair } from '../agent/reels.js';
+import { footagePair } from '../agent/reels-logic.js';
 
 const ACCEPT = '.mp4,.mov,.webm,.mkv,.png,.jpg,.jpeg,.webp,.gif,.mp3,.wav,.aac,.m4a,.ogg,.srt,.vtt';
 const KIND_ICON = { video: <Film size={14} />, image: <ImageIcon size={14} />, audio: <AudioLines size={14} />, subtitle: <FileText size={14} /> } as const;

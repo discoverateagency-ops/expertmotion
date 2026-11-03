@@ -99,6 +99,8 @@ export function previewWaitCause(state: Pick<AppState, 'project' | 'head' | 'hea
   return 'metadata';
 }
 export const SLOW_PREVIEW_MS = 8000;
+/** QA 2026-11-02 #1: a version or media wait shorter than this shows nothing (no blink); longer ones show a small badge. */
+export const LOADING_BADGE_DELAY_MS = 600;
 
 /** The preview error card (EM-3301): Expertmotion's words, never the library's message; reports once so the Player can rebuild. */
 function PreviewErrorView({ error, onError, retrying, reload, openRecovery }: { error: Error; onError: (e: Error) => void; retrying: boolean; reload: () => void; openRecovery: () => void }) {
@@ -281,7 +283,17 @@ export function StagePlayer() {
   const ratio = head?.settings.ratio ?? '16:9';
   const safe = meta && pp.safeArea ? safeAreaFor(ratio, meta.width, meta.height) : null;
   const quality = t(draft ? 'ui.stage.player.quality.draft' : 'ui.stage.player.quality.full');   // FR-058
-  const loading = state.headLoading || buffering;
+  // QA 2026-11-02 #1 ("dashboard pudar, kedip-kedip saat insert video dan audio"): every new version (each insert, the voice that
+  // extends the project, the ingest finishing) hid the Player and laid an 80 % dark card over it until the version arrived, so the
+  // stage blinked dark several times per insert. The last frame now stays visible; a small badge appears only when the wait is
+  // longer than LOADING_BADGE_DELAY_MS.
+  const waiting = state.headLoading || buffering;
+  const [loading, setLoading] = useState(false);
+  useEffect(() => {
+    if (!waiting) { setLoading(false); return; }
+    const id = setTimeout(() => setLoading(true), LOADING_BADGE_DELAY_MS);
+    return () => clearTimeout(id);
+  }, [waiting]);
   const reload = () => { void runtime.api.issueMediaGrant(state.project?.id ?? '').then((g) => dispatch({ type: 'grant', grant: g })).catch(() => undefined); setRemountKey((k) => k + 1); };
   useEffect(() => { previewErrors.current = 0; setSafePreview(false); }, [pid]);
   const toggleDraft = () => {
@@ -358,7 +370,7 @@ export function StagePlayer() {
           <div ref={rasterRef} className="relative em-raster" style={{ width: w, height: h }}>
             <RemotionPlayer key={remountKey} ref={ref} component={Timeline} inputProps={{ ...(inputProps as unknown as Record<string, unknown>), safePreview }}
               durationInFrames={meta.durationInFrames} compositionWidth={meta.width} compositionHeight={meta.height} fps={meta.fps}
-              style={{ width: w, height: h, ...(state.headLoading ? { visibility: 'hidden' as const } : {}) }} controls={false} loop={pp.loop} clickToPlay spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense initialFrame={Math.min(meta.durationInFrames - 1, Math.round((state.playheadMs / 1000) * meta.fps))}
+              style={{ width: w, height: h }} controls={false} loop={pp.loop} clickToPlay spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense initialFrame={Math.min(meta.durationInFrames - 1, Math.round((state.playheadMs / 1000) * meta.fps))}
               errorFallback={({ error }) => <PreviewErrorView error={error} onError={onPreviewError} retrying={autoRetrying} reload={reload} openRecovery={() => actions.setScreen({ kind: 'project.recover' })} />} />
             {safePreview && !loading && (
               <div data-el="stage.player.state.safe" role="status" className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 rounded-[6px] bg-em-panel/90 px-2 py-1 text-[11px] text-em-warn">
@@ -367,8 +379,8 @@ export function StagePlayer() {
               </div>
             )}
             {loading && (
-              <div data-el="stage.player.state.loading" role="status" className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-em-bg/80 text-em-muted">
-                <RefreshCw size={20} className="em-spin" aria-hidden />{state.headLoading ? t('ui.stage.player.loading.version') : t('ui.stage.player.loading.media')}
+              <div data-el="stage.player.state.loading" role="status" className="pointer-events-none absolute right-2 top-2 flex items-center gap-1.5 rounded-full bg-em-panel/90 px-2 py-0.5 text-[11px] text-em-text-2 shadow-[var(--sh-1)]">
+                <RefreshCw size={12} className="em-spin" aria-hidden />{state.headLoading ? t('ui.stage.player.loading.version') : t('ui.stage.player.loading.media')}
               </div>
             )}
             {safe && (

@@ -276,7 +276,8 @@ type AnthropicBlock = { type: string; text?: string; thinking?: string; signatur
 export function anthropicMessages(messages: readonly ChatMessage[]): Array<{ role: 'user' | 'assistant'; content: unknown }> {
   return messages.map((m) => {
     if (m.role === 'assistant') {
-      if (Array.isArray(m.providerRaw) && m.providerRaw.length) return { role: 'assistant' as const, content: m.providerRaw };
+      const raw = Array.isArray(m.providerRaw) ? pairedServerBlocks(m.providerRaw as AnthropicBlock[]) : [];
+      if (raw.some((b) => b?.type !== 'thinking' && b?.type !== 'redacted_thinking')) return { role: 'assistant' as const, content: raw };
       if (m.toolCalls?.length) return { role: 'assistant' as const, content: [...(m.content ? [{ type: 'text', text: m.content }] : []), ...m.toolCalls.map((c) => ({ type: 'tool_use', id: c.id, name: c.name, input: c.input ?? {} }))] };
       return { role: 'assistant' as const, content: m.content || '…' };
     }
@@ -287,6 +288,24 @@ export function anthropicMessages(messages: readonly ChatMessage[]): Array<{ rol
     ];
     if (!parts.length) return { role: 'user' as const, content: '…' };
     return { role: 'user' as const, content: parts.length === 1 && m.content && !m.images?.length && !m.toolResults?.length ? m.content : parts };
+  });
+}
+/**
+ * QA 2026-11-02 (EM-4105 "messages.3: `web_search` tool use with id … was found without a corresponding `web_search_tool_result`
+ * block"): a replayed assistant turn may hold a server tool call whose result never came back (a paused turn cut at the pause
+ * limit, a stream ended early, a call made next to a client tool). The API refuses the whole thread then, and every "Try again"
+ * failed the same way. Server tool calls without their result (and results without their call) are left out of the replay; the
+ * thinking, text and client tool_use blocks stay unchanged.
+ */
+export function pairedServerBlocks(blocks: readonly AnthropicBlock[]): AnthropicBlock[] {
+  const isResult = (b: AnthropicBlock) => typeof b?.type === 'string' && b.type !== 'tool_result' && b.type.endsWith('_tool_result');
+  const calls = new Set(blocks.filter((b) => b?.type === 'server_tool_use' && typeof b.id === 'string').map((b) => b.id!));
+  const results = new Set(blocks.filter((b) => isResult(b) && typeof b['tool_use_id'] === 'string').map((b) => b['tool_use_id'] as string));
+  return blocks.filter((b) => {
+    if (!b || typeof b !== 'object') return false;
+    if (b.type === 'server_tool_use') return typeof b.id === 'string' && results.has(b.id);
+    if (isResult(b)) return typeof b['tool_use_id'] === 'string' && calls.has(b['tool_use_id'] as string);
+    return true;
   });
 }
 type AnthropicUsage = { input_tokens?: unknown; output_tokens?: unknown; cache_read_input_tokens?: unknown; cache_creation_input_tokens?: unknown; server_tool_use?: { web_search_requests?: unknown; web_fetch_requests?: unknown } };

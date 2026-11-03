@@ -11,7 +11,7 @@ import { Button, Empty, Field, IconButton, Modal, Spinner, inputCls, cx } from '
 import { formatBytes, formatDate, formatDuration, type Lang } from '../i18n/index.js';
 import { guardUnsaved } from './Lifecycle.js';
 import { withoutScratch } from '../startup/scratch.js';
-import { channelProfileRatio } from '../agent/reels.js';
+import { channelProfileRatio } from '../agent/reels-logic.js';
 
 const MIN_FIXED_S = 1, MAX_FIXED_S = 1800;     // FR-015: fixed duration 1 s … 30 min
 

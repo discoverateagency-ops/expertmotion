@@ -20,7 +20,7 @@ import { PlanCard, PlanSummary } from './PlanCard.js';
 import { ProposalCard, intentTitle } from './proposals.js';
 import { SectionBoundary } from '../startup/ErrorBoundary.js';
 import { CoverPicker, PrepCard } from './Reels.js';
-import { parseTimestamp, prdReady } from './reels.js';
+import { parseTimestamp, prdReady } from './reels-logic.js';
 import { FileCheck2 } from 'lucide-react';
 
 /** FR-085: picks that compiled and applied without any model (Compile path), shown as a compact system line. */

@@ -10,7 +10,7 @@ import type { CoverInput, FootageCutDto, OutputDto, PlanDto, Rotation } from '..
 import { PREP_STAGES } from '../api/types.js';
 import { Button, IconButton, MenuItem, Popover, cx, inputCls } from '../components/ui.js';
 import { copyText } from '../api/client.js';
-import { cutRows, cutsTotalMs, fmtMs, footagePair, prepStageIndex, sheetGrid } from './reels.js';
+import { cutRows, cutsTotalMs, fmtMs, footagePair, prepStageIndex, sheetGrid } from './reels-logic.js';
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
 

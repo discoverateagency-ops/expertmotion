@@ -7,7 +7,7 @@ vi.mock('@remotion/player', () => import('./player-mock.js'));
 import { act, cleanup, fireEvent, waitFor, within } from '@testing-library/react';
 import { renderEditor, el, els, chatComposer, openProvidersFromChat } from './setup-dom.js';
 import type { Runtime } from '../src/state/runtime.js';
-import { channelProfileRatio, cutRows, cutsTotalMs, fmtMs, footagePair, parseTimestamp, prdReady, prepStageIndex, sheetGrid } from '../src/agent/reels.js';
+import { channelProfileRatio, cutRows, cutsTotalMs, fmtMs, footagePair, parseTimestamp, prdReady, prepStageIndex, sheetGrid } from '../src/agent/reels-logic.js';
 import { hookWordOf } from '../src/agent/Reels.js';
 import { parseElementIds } from './elementIds.js';
 

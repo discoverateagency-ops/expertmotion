@@ -7,7 +7,7 @@ import { FileText } from 'lucide-react';
 import { useStore } from '../state/store.js';
 import { CHANNEL_PROFILE_MAX } from '../api/types.js';
 import { Button, Modal, cx } from '../components/ui.js';
-import { channelProfileRatio } from '../agent/reels.js';
+import { channelProfileRatio } from '../agent/reels-logic.js';
 import { readFileText } from '../agent/Chat.js';
 
 export function ChannelProfileDialog({ onClose, draft }: { onClose: () => void; draft?: string | undefined }) {

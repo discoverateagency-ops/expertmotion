@@ -426,7 +426,10 @@ export function TimelineView({ height = 240 }: { height?: number } = {}) {
         <span className="t-mono text-em-muted">{formatTimecode(durationMs, fps)}</span>
       </div>
       <div className="flex min-h-0 flex-1">
-        <div ref={scroller} data-el="stage.timeline.scroll" className="flex min-h-0 min-w-0 flex-1 overflow-auto">
+        {/* QA 2026-11-02 #1 ("tulisan dan angka di timeline kabur"): a scroller without its own opaque background is composited as a
+            transparent layer on Windows, and Chromium then drops LCD (ClearType) text for everything inside it; the opaque local
+            background keeps the text crisp. Positions are whole pixels (fractional left values blurred labels at 125 % scaling). */}
+        <div ref={scroller} data-el="stage.timeline.scroll" className="flex min-h-0 min-w-0 flex-1 overflow-auto bg-em-panel bg-local">
         {/* Entry 36: 96 px cut "New audio l…" / "Ca… Editorial" even at 1920 wide; wider column from 1280, full name as tooltip */}
         {showLanes && <div data-el="stage.timeline.lanes.labels" className="sticky left-0 z-40 flex w-[120px] shrink-0 flex-col self-start border-r border-em-line bg-em-panel xl:w-[136px] 2xl:w-[176px]">
           <div className="sticky top-0 z-40 h-6 border-b border-em-line bg-em-panel" />
@@ -442,7 +445,7 @@ export function TimelineView({ height = 240 }: { height?: number } = {}) {
           <div ref={content} className="relative" style={{ width: Math.max(width, durationMs * pxPerMs + 8) }}>
             {showLanes && <>
             <div data-el="stage.timeline.ruler" data-sticky="top" className="sticky top-0 z-30 h-6 cursor-pointer touch-none select-none border-b border-em-line bg-em-panel" onPointerDown={startScrub}>
-              {ticks.map((ms) => <span key={ms} className="t-mono pointer-events-none absolute top-1 border-l border-em-line pl-1 text-[10px] text-em-muted" style={{ left: ms * pxPerMs }}>{Math.round(ms / 1000)}s</span>)}
+              {ticks.map((ms) => <span key={ms} className="t-mono pointer-events-none absolute top-1 border-l border-em-line pl-1 text-[11px] text-em-text-2" style={{ left: Math.round(ms * pxPerMs) }}>{Math.round(ms / 1000)}s</span>)}
               <span data-el="stage.timeline.head.handle" aria-hidden className="pointer-events-none absolute top-0 -ml-[5px] h-0 w-0 border-x-[5px] border-t-[7px] border-x-transparent border-t-[var(--em-accent)]" style={{ left: liveMs * pxPerMs }} />
             </div>
             {rows.map((r) => {
@@ -471,11 +474,11 @@ export function TimelineView({ height = 240 }: { height?: number } = {}) {
                         title={`${b.label} · ${formatTimecode(b.fromMs, fps)}–${formatTimecode(b.toMs, fps)}${isEditable(b) ? ` · ${t('ui.stage.timeline.element.keys')}` : ''}`}
                         onClick={(e) => { e.stopPropagation(); if (e.altKey && !suppressClick.current) { playerBus.get()?.seekMs(msAt(e.clientX)); return; } select(b, e); }} onPointerDown={draggable ? (e) => startDrag(b, e) : undefined} onKeyDown={(e) => onBarKey(b, e)} data-dragging={dragging ? drag?.mode : undefined}
                         onContextMenu={(e) => { e.preventDefault(); e.stopPropagation(); openMenu(b, e.currentTarget, { x: e.clientX, y: e.clientY }); }} aria-haspopup="menu"
-                        className={cx('absolute truncate rounded-[4px] border px-1 text-left text-[11px] em-trans', STRIP[b.kind] ? `${STRIP[b.kind]} rounded-[2px] px-0 text-[0px]` : b.kind === 'transition' ? 'top-1 h-7 z-10 bg-em-panel-2' : 'top-1 h-7 bg-em-panel-2',
+                        className={cx('absolute truncate rounded-[4px] border px-1 text-left text-[11px] transition-colors duration-[var(--t-fast)]', STRIP[b.kind] ? `${STRIP[b.kind]} rounded-[2px] px-0 text-[0px]` : b.kind === 'transition' ? 'top-1 h-7 z-10 bg-em-panel-2' : 'top-1 h-7 bg-em-panel-2',
                           draggable && 'touch-none', dragging && !clipDrag && 'opacity-40',
                           sel ? 'border-em-accent shadow-[0_0_0_2px_var(--em-accent)]' : missing ? 'border-dashed border-em-danger' : 'border-em-line hover:border-em-line-strong', pulse && 'em-pulse')}
                         data-scene={b.swatch ? 'true' : undefined}
-                        style={{ left: b.kind === 'transition' ? left - 6 : left, width: b.kind === 'transition' ? 12 : w, ...(STRIP[b.kind] ? { background: KIND_COLOUR[b.kind] } : { borderTop: `3px solid ${KIND_COLOUR[b.kind] ?? 'var(--em-line)'}` }), ...(b.swatch ? { backgroundImage: b.swatch } : {}) }}>
+                        style={{ left: Math.round(b.kind === 'transition' ? left - 6 : left), width: b.kind === 'transition' ? 12 : Math.round(w), ...(STRIP[b.kind] ? { background: KIND_COLOUR[b.kind] } : { borderTop: `3px solid ${KIND_COLOUR[b.kind] ?? 'var(--em-line)'}` }), ...(b.swatch ? { backgroundImage: b.swatch } : {}) }}>
                         {b.kind === 'transition' ? <span aria-hidden>◆</span> : STRIP[b.kind] ? null : <>{b.kind === 'clip' && model?.tracks.video.find((c) => c.id === b.id)?.effects.length ? <Sparkles size={10} className="mr-0.5 inline" aria-hidden /> : null}
                           {draggable && <><span aria-hidden data-el="stage.timeline.element.handle" data-edge="start" className="absolute bottom-0 left-0 top-0 w-1.5 cursor-ew-resize" /><span aria-hidden data-el="stage.timeline.element.handle" data-edge="end" className="absolute bottom-0 right-0 top-0 w-1.5 cursor-ew-resize" /></>}
                           {b.generated && <span data-el="stage.timeline.element.generated" className="mr-1 rounded-[3px] bg-em-accent-2/30 px-0.5 text-[9px] uppercase">{t('ui.stage.timeline.generated')}</span>}

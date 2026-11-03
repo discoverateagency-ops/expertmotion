@@ -19,7 +19,7 @@ import { ModelPopover } from './ModelPopover.js';
 import { SectionBoundary } from '../startup/ErrorBoundary.js';
 import { PhaseStepper } from './Handoff.js';
 import { ChatMenu } from './Reels.js';
-import { parseTimestamp } from './reels.js';
+import { parseTimestamp } from './reels-logic.js';
 
 /** FR-072: largest image the composer attaches from disk (EM-1002 above it). */
 export const MAX_ATTACH_BYTES = 10 * 1024 * 1024;
