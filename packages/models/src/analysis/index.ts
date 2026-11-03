@@ -11,3 +11,4 @@ export * from './loudness.js';
 export * from './sfx.js';
 export * from './orientation.js';
 export * from './emkit.js';
+export * from './emkit-retakes.js';

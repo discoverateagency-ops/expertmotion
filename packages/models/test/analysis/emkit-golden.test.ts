@@ -6,7 +6,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { beforeAll, describe, expect, it } from 'vitest';
 import {
-  emkitAlign, emkitCutcheck, emkitJoinForListening, emkitPhrases, emkitRatecheck, emkitSamples, emkitSync, energyDb, dbfs, readWav16,
+  emkitAlign, emkitCutcheck, emkitJoinForListening, emkitRetakes, mfcc, emkitPhrases, emkitRatecheck, emkitSamples, emkitSync, energyDb, dbfs, readWav16,
   type AlignPiece, type CutIn,
 } from '../../src/analysis/index.js';
 
@@ -99,4 +99,22 @@ describe('emkit port: parity with the reference emkit.py (tests/parity.json)', (
     expect(samples.length).toBe(P.reels46.join.samples);
     expect(map).toEqual(P.reels46.join.map);
   });
+});
+
+describe('emkit port: retakes parity with librosa (tests/parity-retakes.json)', () => {
+  const R = json('parity-retakes.json');
+  it('MFCC of the first phrase head matches librosa', () => {
+    const i0 = R.reels44.index[0]; const a = R.reels44.spans[i0][0];
+    const m = mfcc(a44.subarray(Math.trunc((a + 0.03) * 16000), Math.trunc((a + 0.03 + 0.7) * 16000)));
+    R.reels44.mfcc_first.forEach((row: number[], k: number) => row.forEach((v, t) => expect(Math.abs(m[k]![t]! - v)).toBeLessThan(0.01)));
+  });
+  it('same kept phrases, pairs and groups; S within 0.01', () => {
+    for (const name of ['reels44', 'reels46'] as const) {
+      const a = name === 'reels44' ? a44 : a46; const r = emkitRetakes(a, R[name].spans);
+      expect(r.index).toEqual(R[name].index);
+      expect(r.groups).toEqual(R[name].groups);
+      expect(r.pairs.map(([i, j]) => [i, j])).toEqual(R[name].pairs.map(([i, j]: number[]) => [i, j]));
+      r.S.forEach((row, i) => row.forEach((v, j) => { const ref = R[name].S[i][j]; if (ref === null) expect(v).toBeNull(); else expect(Math.abs(v! - ref)).toBeLessThan(0.01); }));
+    }
+  }, 120_000);
 });
