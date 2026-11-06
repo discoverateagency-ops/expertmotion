@@ -34,7 +34,8 @@ eels-raw` → Reels 44 prep + blind Reels 42 rebuild.
 - **What**: offline Help gains a `beats` section (between Agen AI and Ekspor): what a kinetic beat is, that it needs a talking-head recording, how to ask for it in the Editor chat (quote the spoken words), which beat fits which moment, plus two example prompts written as a Creator would (full / short) with Salin and Pakai di chat. "Pakai di chat" closes Help and prefills the Editor composer: `em:focus-composer` now accepts `detail.text` (`apps/ui/src/agent/Chat.tsx`).
 - **Files**: `apps/ui/src/screens/Misc.tsx` (`HELP_SECTIONS`, `BeatExamples`), `apps/ui/src/i18n/{id,en}.json` (`ui.scr.help.beats.*`), test in `apps/ui/test/export-licence-help.test.tsx`.
 - **Verification** (Node 22.21.1): `npm run typecheck` clean; tests UI 424/424, agents + catalogue + engine 423/423, service 541 passed / 11 skipped. FR-143 fails only under the default Node 20 (wrong runtime), green on Node 22.
-- **Next**: try a beat prompt on a real Reel with a provider key (still untested end to end, see Entry 46).
+- **Installer**: `…\Expertmotion\Installer\Expertmotion-Setup-2026-11-06-kinetic-win.exe` (SHA-256 `b8cdb669…8b0a9d`, in `SHA256.txt`): asar guard ok; launched here — integrity 80 files ok, service ready, hardware T1, editor first paint 562 ms, updates disabled. The engine warm-up was skipped by the existing 3 GB free-RAM guard (only ~2 GB free on this PC at the time), so the engine starts on first use. One "EM-8008 renderer gone" log line was caused by the smoke script force-closing the app, not by the app.
+- **Next**: Operator manual QA of this installer (Help ▸ Animasi kinetic beat; a real Reel with a provider key). The Operator chose manual QA over an automated E2E run.
 
 ## 2026-11-05 — Entry 46: kinetic beats — 40 bouncy non-footage motions, `preset:shape.kinetic` + the composer's `beat` block (ADR-043)
 
