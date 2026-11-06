@@ -3,6 +3,7 @@ import { useCurrentFrame, useVideoConfig } from 'remotion';
 import { makeArrow, makeCallout, makeCircle, makeEllipse, makeHeart, makePie, makePolygon, makeRect, makeSpark, makeStar, makeTriangle } from '@remotion/shapes';
 import { evolvePath } from '@remotion/paths';
 import { INFOGRAPHICS } from './infographics.js';
+import { Kinetic } from './kinetic.js';
 
 /**
  * Shape props: `w` × `h` is the bounding box in px; `draw` (0…1, ADR-034 preset:motion.draw-on) strokes the outline on with
@@ -78,6 +79,8 @@ export const SHAPES: Record<string, React.FC<ShapeProps>> = {
   // breathing outline that frames a detail of a screenshot. Colour = stroke, else fill (the composer passes red #E53935).
   'preset:shape.x-mark': (p) => { const sw = p.strokeWidth ?? num(p.params['strokeU'], 18) * p.u; return <div data-em-x-mark style={{ width: '100%', height: '100%' }}><PathShape {...p} fill={p.stroke ?? p.fill} strokeWidth={sw} geo={xMarkPath(p.w, p.h, sw)} strokeOnly /></div>; },
   'preset:shape.highlight-box': (p) => <HighlightBox {...p} />,
+  // ADR-043: bouncy non-footage beats (8 kinds), pure functions of the frame that close their own loop (presets/kinetic.tsx)
+  'preset:shape.kinetic': Kinetic,
   // ADR-039 (Reels infographics): data-driven presets drawn with HTML + inline SVG and the theme fonts (presets/infographics.tsx)
   ...INFOGRAPHICS,
 };

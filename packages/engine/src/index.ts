@@ -10,6 +10,7 @@ export { gainMultiplier, DEFAULT_GAIN_RAMP_MS } from './audio-gain.js';
 export { captionKeywordColour, captionChunk, emphasisLayout, emphasisWordWidth, EMPHASIS_SMALL_U, EMPHASIS_BIG_RATIO, EMPHASIS_MIN_SCALE, type EmphasisWord, type EmphasisLayout } from './presets/captions.js';
 export { blurredImageAssetId, paperBaseColour, PAPER_SPECKLES, PAPER_FOLDS } from './presets/backgrounds.js';   // ADR-041
 export { xMarkPath, pulseScale } from './presets/shapes.js';
+export { KINETIC_KINDS, kineticFrame, loopPhase, hash01 } from './presets/kinetic.js';
 export { boxedWordStyle } from './presets/text.js';
 export { ICONS, ICON_IDS, toneColours, typedChars, fitOneLine, fitRun, TEXT_FLOORS_U, type FittedRun } from './presets/infographics.js';
 export { fontStack, symbolRuns, hasSymbols } from './font-stack.js';

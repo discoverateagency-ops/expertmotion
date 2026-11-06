@@ -90,4 +90,28 @@ describe.skipIf(!enabled)('render smoke (real renderer)', () => {
     expect(ev.name, JSON.stringify(ev.data)).toBe('render.done');
     expect((ev.data['output'] as { validated: boolean }).validated).toBe(true);
   }, 300_000);
+
+  // ADR-043: kinetic beats (preset:shape.kinetic) in the real renderer: one scene per group, a validated MP4; EM_KINETIC_DEMO_OUT copies it.
+  it('renders kinetic beats (one per group) to a validated MP4', async () => {
+    const kid = s.project('Kinetic');
+    const beats: Array<[string, string]> = [['circle-to-square', 'preset:background.solid'], ['elastic-pop', 'preset:background.gradient'], ['firework', 'preset:background.solid'], ['equalizer', 'preset:background.gradient'], ['check-draw', 'preset:background.solid']];
+    const ops: OperationT[] = beats.flatMap(([kind, bg], i): OperationT[] => [
+      { op: 'op:scene.add', target: { kind: 'sequence' }, args: { durationMs: 2200, background: bg } },
+      { op: 'op:shape.add', target: { kind: 'overlay' }, args: { presetId: 'preset:shape.kinetic', atMs: i * 2200, durationMs: 2200, position: 'center', size: 520, params: { kind, loopMs: 1100 }, motion: { presetId: 'preset:motion.none' } } },
+    ] as OperationT[]);
+    let n = 0;
+    const r0 = applyOperations(createEmptyModel(kid, { autoRatio: false, ratio: '9:16', resolution: '720p', fps: 30 }), ops, { assets: [], tier: 'T0', newId: () => `kb${++n}` });
+    if (!r0.ok) throw new Error(JSON.stringify(r0.issues));
+    s.version(kid, r0.value.model);
+    const r = await s.api('/renders', { method: 'POST', json: { projectId: kid, outputProfile: { ratio: '9:16', resolution: '720p', fps: 30, format: 'mp4', alpha: false }, performanceProfile: 'standard', fileName: 'kinetic' } });
+    const body = await json<{ id: string }>(r);
+    expect(r.status, JSON.stringify(body)).toBe(202);
+    const ev = await s.waitEvent((e) => ['render.done', 'render.failed', 'render.cancelled'].includes(e.name) && e.data['jobId'] === body.id, 280_000);
+    expect(ev.name, JSON.stringify(ev.data)).toBe('render.done');
+    const out = ev.data['output'] as { path: string; validated: boolean; width: number; height: number };
+    expect(out.validated).toBe(true); expect([out.width, out.height]).toEqual([720, 1280]);
+    const demo = process.env['EM_KINETIC_DEMO_OUT'];
+    if (demo) fs.copyFileSync(out.path, demo);
+    console.log(JSON.stringify({ kinetic: 'ok', output: out }));
+  }, 300_000);
 });

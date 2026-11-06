@@ -14,7 +14,7 @@
 // words spoken while rows / bars / hour marks appear, ticks on the words while the box types / the progress runs, a ding on the word
 // after, a rise on reveals; silent cards / the poster get only their whoosh; all at `sfx.level`. Music: a CC0 bed at 0.3, lifted 1.5× over silent scenes (gain segments), 0.5 s in / 2.5 s out.
 // No LLM, no randomness, no invented figures: texts, numbers and sources come from the spec (the approved PRD) only.
-import { getPreset, validateParams } from '@expertmotion/catalogue';
+import { getPreset, kineticInfo, validateParams } from '@expertmotion/catalogue';
 import { applyOperations, autoFixOps, createEmptyModel, frameInUnits, framesOf, qualityCheck, qualityChecklist, textGeometry, type AssetFacts, type BoxU, type CaptionPageT, type CompositionModelT, type OperationT, type QualityIssue, type Ratio, type TextLayerT } from '@expertmotion/composition-model';
 import type { ComposeContext, ComposeOk, ComposedElement, ComposedScene, ComposeRisk, VoicePlacement } from './auto-motion.js';
 import { findSaidIndex } from './auto-motion-footage.js';
@@ -247,9 +247,10 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const shape = (b: SceneBuild, name: string, cx: number, cy: number, w: number, h: number, fill: string, relMs: number, mo: Record<string, unknown>, params: Record<string, unknown> = {}, extra: Record<string, unknown> = {}, key = 'shape', holds?: string, graphics = true): BoxU => {
     const sp = shapeFor(name, params);
     const atMs = b.startMs + relMs, box = { x0: cx - w / 2, y0: cy - h / 2, x1: cx + w / 2, y1: cy + h / 2 };
-    const k = add('op:shape.add', { presetId: sp.presetId, atMs, durationMs: Math.max(100, b.endMs - atMs), position: { x: round1(cx - f.w / 2), y: round1(cy - f.h / 2) }, size: Math.max(10, Math.round(w)), height: Math.max(1, Math.round(h)), fill, motion: mo, params: sp.params, ...extra });
+    const durMs = typeof extra['durationMs'] === 'number' ? Math.max(100, Math.min(extra['durationMs'], b.endMs - atMs)) : Math.max(100, b.endMs - atMs);   // a beat may end before the scene does
+    const k = add('op:shape.add', { presetId: sp.presetId, atMs, durationMs: durMs, position: { x: round1(cx - f.w / 2), y: round1(cy - f.h / 2) }, size: Math.max(10, Math.round(w)), height: Math.max(1, Math.round(h)), fill, motion: mo, params: sp.params, ...extra });
     if (graphics) b.graphics.push(k);
-    elements.push({ key: `${b.i}:${key}:${k}`, scene: b.i, kind: 'shape', box, fromMs: atMs, toMs: b.endMs, hasEntrance: true, ...(holds ? { holds } : {}) });
+    elements.push({ key: `${b.i}:${key}:${k}`, scene: b.i, kind: 'shape', box, fromMs: atMs, toMs: atMs + durMs, hasEntrance: true, ...(holds ? { holds } : {}) });
     return box;
   };
   const sourceTag = (b: SceneBuild, src: string) => {
@@ -266,7 +267,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   };
 
   // ── block flow (explain / card / talk graphics) ──
-  const blockSfxKind = (bk: SpecBlockT): SfxKind | null => bk.sfx ?? ({ chip: 'pop', icon: 'pop', rows: 'rise', bars: 'rise', 'day-strip': 'rise', 'browser-card': 'rise', 'typing-box': 'tick', tag: 'click', stat: 'rise', heading: null, text: null, note: null, source: null } as Record<string, SfxKind | null>)[bk.kind] ?? null;
+  const blockSfxKind = (bk: SpecBlockT): SfxKind | null => bk.sfx ?? ({ chip: 'pop', icon: 'pop', rows: 'rise', bars: 'rise', 'day-strip': 'rise', 'browser-card': 'rise', 'typing-box': 'tick', tag: 'click', stat: 'rise', heading: null, text: null, note: null, source: null } as Record<string, SfxKind | null>)[bk.kind] ?? (bk.kind === 'beat' ? kineticInfo(bk.beat ?? '')?.sfx ?? null : null);
   /** Lays the blocks out from `top`; returns the bottom. `k` is the fit factor (< 1 shrinks sizes). */
   const flowBlocks = (b: SceneBuild, blocks: readonly SpecBlockT[], top: number, k: number, maxBottom: number): number => {
     let y = top;
@@ -389,6 +390,14 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
           shape(b, 'typing-box', X0 + W / 2, y + h / 2, W, h, c.bg2, at, rise(450, 40), { text: bk.text!.slice(0, 200), prefixBadge: (bk.prefixBadge ?? 'DM').slice(0, 8), typing: bk.typing ?? true, sendAt: Math.max(0, sendAt - at) }, {}, 'typing-box');
           ticks.forEach((v, j) => playSfx(b, kind ?? 'tick', v, `typing tick ${j + 1}`));
           playSfx(b, 'ding', sendAt, 'message sent');
+          y += h + gap; break;
+        }
+        case 'beat': {
+          // ADR-043: a bouncy non-footage beat (preset:shape.kinetic), a square centred in the flow; it ends after `ms` (default one natural loop) with a short fade
+          const info = kineticInfo(bk.beat!), h = sz(420);
+          shape(b, 'kinetic', X0 + W / 2, y + h / 2, h, h, bk.color ?? c.accent, at, { ...motion('preset:motion.fade-in', 150), exit: true, params: { exitMs: 200 } },
+            { kind: bk.beat!, loops: true, accent: bk.accent ?? c.accent2 }, { durationMs: bk.ms ?? info?.loopMs ?? 2000 }, 'beat');
+          if (kind) playSfx(b, kind, at, `beat ${bk.beat}`);
           y += h + gap; break;
         }
         default: break;

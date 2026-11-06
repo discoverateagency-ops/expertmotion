@@ -8,6 +8,7 @@
 // Sizes in px are px at a 1080-px short side (= layout units u); times in ms or frames (frames use `fps`).
 // The composer NEVER invents a figure: numbers, values and sources are rendered only when they are in the spec.
 import { z } from 'zod';
+import { KINETIC_KINDS } from '@expertmotion/catalogue';
 
 const hexRe = /^#(?:[0-9a-fA-F]{3}|[0-9a-fA-F]{6})$/;
 /** #RGB or #RRGGBB, any case (normalised to #RRGGBB upper case by the composer). */
@@ -91,7 +92,9 @@ export const SFX_KINDS = ['whoosh', 'pop', 'click', 'tick', 'ding', 'rise'] as c
 export type SfxKind = (typeof SFX_KINDS)[number];
 export const BLOCK_KINDS = ['heading', 'chip', 'tag', 'source', 'icon', 'rows', 'bars', 'day-strip', 'browser-card', 'typing-box', 'note', 'stat', 'text',
   /** ADR-041: full-frame cutaways over the speaker (a Library picture with annotations; a muted video clip). */
-  'image', 'video'] as const;
+  'image', 'video',
+  /** ADR-043: a bouncy non-footage beat (preset:shape.kinetic: morph / bounce / burst / rhythm / draw), 40 kinds. */
+  'beat'] as const;
 /** ADR-041: blocks that become a full-frame cutaway over the speaker (the bubble is not placed while one is on). */
 export const CUTAWAY_KINDS: readonly string[] = ['image', 'video'];
 export type BlockKind = (typeof BLOCK_KINDS)[number];
@@ -147,11 +150,13 @@ export const SpecBlock = z.object({
   /** ADR-041 image / video cutaway: the Library asset, marks over a picture, its background / slow pan, the clip's source trim; `ms` = how long (default: until the next block or the cut end). */
   assetId: z.string().min(1).max(80).optional(), annotations: z.array(SpecAnnotation).max(8).optional(), bg: z.enum(IMAGE_BGS).optional(), pan: z.enum(IMAGE_PANS).optional(),
   fromMs: ms.optional(), toMs: ms.optional(), ms: z.number().int().min(300).max(60_000).optional(),
+  /** ADR-043 beat: which kinetic beat (a kind of preset:shape.kinetic); `color` = its main colour (default the accent), `accent` = the second; `ms` = how long it stays (default one natural loop). */
+  beat: z.enum(KINETIC_KINDS).optional(),
 }).strict().superRefine((b, c) => {
   const need = (k: keyof typeof b, when: readonly string[]) => { if (when.includes(b.kind) && b[k] === undefined) c.addIssue({ code: 'custom', message: `${b.kind} block needs ${String(k)}`, path: [k] }); };
   need('text', ['heading', 'chip', 'tag', 'source', 'note', 'text', 'typing-box']);
   need('icon', ['icon']); need('rows', ['rows']); need('bars', ['bars']); need('strip', ['day-strip']); need('value', ['stat']);
-  need('assetId', ['image', 'video']);
+  need('assetId', ['image', 'video']); need('beat', ['beat']);
 });
 export type SpecBlockT = z.infer<typeof SpecBlock>;
 /** ADR-039: a cut of the footage analysis (recording time = master time, ms); the Service fills `talkingHead.cuts` or the composer reads PlanContext. */
@@ -331,8 +336,8 @@ export const TALKING_HEAD_SIGNATURE =
   'talk {cut: "<cut id>", zoom?: {from, to}, pops?: [{say, amount?}], blocks?} (the speaker full screen with a slow punch-in; chips pop on spoken words), ' +
   'explain {cut, heading, blocks: Block[], source?, bubble?: {sizeU, ringColour, ringWidthU, topU, focus, hide?, hideMs?: [[fromMs, toMs]]}} (full-page graphics, the speaker in a round bubble at the bottom; hide the bubble where the speaker looks down / away or the eyes are closed), ' +
   'card {durationMs: 3000, heading?, blocks, tag?: "ilustrasi · bukan cuplikan asli", musicLift?} (silent drawn card for a source clip you do not have), hold {durationMs: 1200} (silent continuation of the previous graphics), ' +
-  'poster {imageAssetId, scale?: 0.78, handle, durationMs: 3500} (last). Block = {kind: heading|chip|tag|source|icon|rows|bars|day-strip|browser-card|typing-box|note|stat|text|image|video, text?, icon?, tone?, rows?: [{badge?, title, sub?, right?, rightSub?, tone?}], bars?: [{label, value, display?, unit?}], strip?: [{label, fromH, toH}], hours?, urlText?, title?, progress?, caption?, prefixBadge?, sendAt?, value?, label?, unit?, at?: {say: "words of the cut"} | {ms}, sfx?: whoosh|pop|click|tick|ding|rise}. ' +
-  'CUTAWAYS (ADR-041): a block {kind: "image", assetId (a Library picture, e.g. an imported article picture or screenshot), annotations?: [{kind: arrow|box|circle|x|label, x, y, w?, h?, text?}], bg?: blur|paper|dark, pan?, at, ms?} or {kind: "video", assetId (a Library clip), fromMs?, toMs?, at, ms?} covers the whole frame over the speaker from its anchor for ms (default: until the next block or the cut end); the speaker keeps talking, the bubble is hidden under it. ' +
+  'poster {imageAssetId, scale?: 0.78, handle, durationMs: 3500} (last). Block = {kind: heading|chip|tag|source|icon|rows|bars|day-strip|browser-card|typing-box|note|stat|text|image|video|beat, text?, icon?, tone?, rows?: [{badge?, title, sub?, right?, rightSub?, tone?}], bars?: [{label, value, display?, unit?}], strip?: [{label, fromH, toH}], hours?, urlText?, title?, progress?, caption?, prefixBadge?, sendAt?, value?, label?, unit?, at?: {say: "words of the cut"} | {ms}, sfx?: whoosh|pop|click|tick|ding|rise}. ' +
+  'BEATS (ADR-043): a block {kind: "beat", beat: <one of 40 kinds>, at, ms?, color?, accent?, sfx?} is a short bouncy moment that is not footage, a transition accent or a logo beat while the voice lands (kinds by group: morph circle-to-square|shape-cycle|blob-morph|split-merge|paper-fold|star-morph|corner-twist|flip-tiles; bounce bounce-drop|squash-stretch|elastic-pop|newton-cradle|jelly-wobble|spin-snap|slide-through|heartbeat; burst confetti-burst|shape-explosion|firework|bubble-pop|shockwave|radial-fan|particle-orbit|spiral-out; rhythm domino-fall|wave-dots|grid-cascade|equalizer|shape-parade|stack-up|stair-hop|loader-dots; draw squiggle-draw|circle-draw|check-draw|underline-swipe|arrow-draw|spirograph|path-follow|infinity-draw); pick one that fits the meaning (check-draw for a confirmed fact, confetti-burst / firework for a win, shockwave / elastic-pop for the hook, loader-dots / equalizer while something is being processed, arrow-draw / underline-swipe to point at a line) and use at most one per scene, colours come from the theme. CUTAWAYS (ADR-041): a block {kind: "image", assetId (a Library picture, e.g. an imported article picture or screenshot), annotations?: [{kind: arrow|box|circle|x|label, x, y, w?, h?, text?}], bg?: blur|paper|dark, pan?, at, ms?} or {kind: "video", assetId (a Library clip), fromMs?, toMs?, at, ms?} covers the whole frame over the speaker from its anchor for ms (default: until the next block or the cut end); the speaker keeps talking, the bubble is hidden under it. ' +
   'Also: cover {cutId, frame?: "end-of-line" (default: inside the last word, eyes still on the camera) | "start" | ms, hookWord, kicker?, line, subline?, pills?: [{text, tone}], icons?, source?, handle}, captions: {from: "analysis", keywords: [{words, colour}], yU?: 1455, fontSizeU?: 68, maxWords?: 3}, music: {trackId?, volume?: 0.3, liftOverSilent?: 1.5, fadeInMs?: 500, fadeOutMs?: 2500}, sfx: {enabled: true, level: 0.55}, sourceTagYU?: 1285, credits?: ["source lines for CREDITS.txt"]. ' +
   'Facts, figures and sources only from the approved PRD; every number carries a source block or scene.source.';
 

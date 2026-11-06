@@ -3,6 +3,7 @@
 import { z } from 'zod';
 import { define, direction, easingRef, hex, ms, optionalHex, unit } from './define.js';
 import type { PresetDef } from './types.js';
+import { KINETIC_KINDS } from './kinetic.js';
 
 const transitionCommon = { durationMs: ms(500, 100, 2000), timing: z.enum(['linear', 'spring']).default('linear'), easingId: easingRef() };
 export const transitions = define('transition', transitionCommon, [
@@ -122,6 +123,7 @@ export const shapes = define('shape', shapeCommon, [
   { name: 'chevron', en: 'Chevron', id: 'Panah kecil', p: 'p1', tags: ['bullet', 'list', 'next'] },
   { name: 'x-mark', en: 'X mark', id: 'Tanda silang', p: 'p1', tags: ['annotation', 'wrong', 'cancel', 'anotasi', 'viral'], params: { strokeU: z.number().min(2).max(80).default(18) } },   // ADR-041
   { name: 'highlight-box', en: 'Highlight box', id: 'Kotak sorot', p: 'p1', tags: ['annotation', 'frame', 'anotasi', 'viral'], params: { strokeU: z.number().min(2).max(60).default(8), radiusU: z.number().min(0).max(200).default(12), pulse: z.boolean().default(true) } },   // ADR-041
+  { name: 'kinetic', en: 'Kinetic beat', id: 'Gerak lentur', p: 'p1', params: { kind: z.enum(KINETIC_KINDS).default('bounce-drop'), loopMs: z.number().int().min(300).max(12_000).optional(), loops: z.boolean().default(true), accent: optionalHex() }, tags: ['bouncy', 'loop', 'beat', 'transition', 'morph', 'burst', 'rhythm', 'draw', 'confetti', 'loading', 'jelly', 'lentur', 'reels'] },   // ADR-043
   // ADR-039 (Reels infographics): data-driven shapes drawn with theme fonts; `fill` = panel / main colour, `accent` = second colour.
   { name: 'icon', en: 'Icon', id: 'Ikon', p: 'p1', params: { icon: ICON_NAMES.default('bolt'), accent: optionalHex() }, tags: ['flat', 'pictogram', 'simbol', 'reels'] },
   { name: 'rows', en: 'Rows', id: 'Baris', p: 'p1', preview: false, params: { rows: z.array(ROW).max(8).default([]), staggerMs: ms(120, 0, 2000), radiusU: z.number().min(0).max(200).default(28) }, tags: ['list', 'table', 'badge', 'daftar', 'reels'] },
