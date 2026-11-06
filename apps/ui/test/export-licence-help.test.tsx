@@ -103,6 +103,20 @@ describe('Editor screens (mock mode)', () => {
     expect(el('scr.help.online.blocked')?.textContent).toContain('Blocked by Private Mode');
   });
 
+  it('ADR-043: Help ▸ kinetic beats shows copyable example prompts; "Use in chat" closes Help and prefills the Editor composer', async () => {
+    await renderEditor('sample');
+    fireEvent.click(el('hdr.menu.help')!);
+    fireEvent.click(el('hdr.menu.help.docs')!);
+    await waitFor(() => { if (!el('scr.help')) throw new Error('no help'); });
+    expect(document.querySelector('[data-help-section="beats"]')).toBeTruthy();
+    expect(el('scr.help.beats.example.full')?.textContent).toContain('confetti-burst');
+    expect(el('scr.help.beats.copy.short')).toBeTruthy();
+    await act(async () => { fireEvent.click(el('scr.help.beats.use.short')!); });
+    await waitFor(() => { if (el('scr.help')) throw new Error('help still open'); });
+    const box = document.querySelector('textarea') as HTMLTextAreaElement | null;
+    expect(box?.value).toBe((en as Record<string, string>)['ui.scr.help.beats.example.short']);
+  });
+
   it('FR-131/FR-132: first launch shows only the licence screen; the key link is blocked in Private Mode; activation continues to the Editor without restart', async () => {
     const s = shell();
     try { localStorage.clear(); sessionStorage.clear(); } catch { /* ignore */ }

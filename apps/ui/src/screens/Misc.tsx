@@ -116,7 +116,34 @@ export function AboutScreen({ onClose }: { onClose: () => void }) {
 }
 
 /** FR-148: the offline help ships inside the Editor build; the online documentation is a link (EM-8202 copyable URL in Private Mode). */
-export const HELP_SECTIONS = ['start', 'import', 'design', 'agents', 'export', 'performance', 'private', 'licence', 'trouble'] as const;
+export const HELP_SECTIONS = ['start', 'import', 'design', 'agents', 'beats', 'export', 'performance', 'private', 'licence', 'trouble'] as const;
+/** ADR-043: copyable example prompts that make the Editor add kinetic beats to a talking-head Reel. */
+export const BEAT_EXAMPLES = ['full', 'short'] as const;
+function BeatExamples({ onClose }: { onClose: () => void }) {
+  const { t } = useStore();
+  const [copied, setCopied] = useState<string | null>(null);
+  return (
+    <div data-el="scr.help.beats.examples" className="mt-2 flex flex-col gap-2">
+      {BEAT_EXAMPLES.map((k) => {
+        const text = t(`ui.scr.help.beats.example.${k}`);
+        return (
+          <div key={k} data-el={`scr.help.beats.example.${k}`} className="flex flex-col gap-1">
+            <span className="t-label">{t(`ui.scr.help.beats.example.${k}.label`)}</span>
+            <pre className="max-h-[220px] overflow-auto whitespace-pre-wrap rounded-[6px] border border-em-line bg-em-panel-2 p-2 text-[12px]">{text}</pre>
+            <div className="flex gap-2">
+              <Button el={`scr.help.beats.copy.${k}`} variant="ghost" size={28} icon={<Copy size={14} />} onClick={() => { void copyText(text).then((ok) => setCopied(ok ? k : null)); }}>
+                {copied === k ? t('ui.common.copied') : t('ui.common.copy')}
+              </Button>
+              <Button el={`scr.help.beats.use.${k}`} variant="ghost" size={28} onClick={() => { onClose(); window.dispatchEvent(new CustomEvent('em:focus-composer', { detail: { agent: 'editor', text } })); }}>
+                {t('ui.scr.help.beats.use')}
+              </Button>
+            </div>
+          </div>
+        );
+      })}
+    </div>
+  );
+}
 /** FR-091: `topic` opens and scrolls to one section (Output Settings ▸ profile ▸ Learn more → `performance`). */
 export function HelpScreen({ onClose, topic }: { onClose: () => void; topic?: (typeof HELP_SECTIONS)[number] }) {
   const { actions, setPrefs, t } = useStore();
@@ -142,6 +169,7 @@ export function HelpScreen({ onClose, topic }: { onClose: () => void; topic?: (t
             <summary className="cursor-pointer font-semibold">{t(`ui.scr.help.${k}.title`)}</summary>
             <p className="mt-1 whitespace-pre-line text-[13px] text-em-text-2">{t(`ui.scr.help.${k}.body`)}</p>
             {k === 'performance' && <ProfileTable />}
+            {k === 'beats' && <BeatExamples onClose={onClose} />}
           </details>
         ))}
       </div>

@@ -550,14 +550,16 @@ export function Composer({ mode, setMode, placeholder, targets = [], onRemoveTar
   }, [value]);
   useEffect(() => {
     const focus = (e: Event) => {
-      const a = (e as CustomEvent<{ agent?: AgentKind }>).detail?.agent;
-      if (a) setMode(a);
+      const d = (e as CustomEvent<{ agent?: AgentKind; text?: string }>).detail;
+      if (d?.agent) setMode(d.agent);
+      if (typeof d?.text === 'string') setValue(d.text);   // Help ▸ example prompts: "Use in chat" prefills the composer
+
       ref.current?.focus();
       setTimeout(() => { if (ref.current && document.activeElement !== ref.current) ref.current.focus(); }, 0);
     };
     window.addEventListener('em:focus-composer', focus);
     return () => window.removeEventListener('em:focus-composer', focus);
-  }, [setMode]);
+  }, [setMode, setValue]);
   // QA: Send needs text (not only spaces) and at most the Service's 8 000 characters; a counter shows from 6 000 on.
   const chars = [...value].length, tooLong = chars > COMPOSER_MAX, empty = !value.trim() && !attachments.length && !docs.length;
   // FR-28x: "perbaiki di 0:23" — a time typed in an Editor message goes along as the playhead (chip shows what was read)
