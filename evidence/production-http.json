@@ -32,6 +32,14 @@
     "bytes": 16546
   },
   {
+    "url": "https://expertmotion.biz.id/apple-touch-icon.png?v=3",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "7460",
+    "bytes": 7460
+  },
+  {
     "url": "https://expertmotion.biz.id/assets/css/style.css?v=10",
     "status": 200,
     "location": null,
@@ -222,6 +230,14 @@
     "contentType": "image/png",
     "encodedLength": "30738",
     "bytes": 30738
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/js/bg.js?v=2",
+    "status": 200,
+    "location": null,
+    "contentType": "application/javascript",
+    "encodedLength": null,
+    "bytes": 7043
   },
   {
     "url": "https://expertmotion.biz.id/assets/js/main.js?v=10",

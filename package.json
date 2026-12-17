@@ -1,0 +1,10 @@
+{
+  "name": "expertmotion-website-prd10-1",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node build.mjs",
+    "preview": "node preview.mjs",
+    "qa": "node verify.mjs"
+  }
+}

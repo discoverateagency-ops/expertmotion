@@ -17,7 +17,7 @@ document.addEventListener('keydown', event => {
 });
 document.addEventListener('click', event => {
   if (!mobileMenu.hidden && !mobileMenu.contains(event.target) && !toggle.contains(event.target)) {
-    setMenu(false, true);
+    setMenu(false, mobileMenu.contains(document.activeElement));
   }
 });
 mobileMenu.addEventListener('click', event => { if (event.target.closest('a')) setMenu(false); });
@@ -56,9 +56,9 @@ for (const group of document.querySelectorAll('[data-demo-group]')) {
   function select(id) {
     for (const figure of group.querySelectorAll('[data-demo-panel]')) {
       figure.hidden = figure.id !== id;
-      const clip = figure.querySelector('video');
-      clip.pause();
-      if (!figure.hidden && clip.readyState > 0) clip.currentTime = 0;
+      const clip = figure.querySelector('video, audio');
+      clip?.pause();
+      if (!figure.hidden && clip?.readyState > 0) clip.currentTime = 0;
     }
     for (const button of choices) button.setAttribute('aria-pressed', String(button.dataset.demoChoice === id));
   }
@@ -67,20 +67,31 @@ for (const group of document.querySelectorAll('[data-demo-group]')) {
   for (const button of choices) button.addEventListener('click', () => {
     if (button.getAttribute('aria-pressed') === 'true') return;
     select(button.dataset.demoChoice);
-    record('example_select');
+      history.replaceState(null, '', `#${button.dataset.demoChoice}`);
+      record('example_select', button.dataset.demoChoice);
   });
+  const selectFromHash = () => {
+    const choice = choices.find(button => `#${button.dataset.demoChoice}` === location.hash);
+    if (choice) select(choice.dataset.demoChoice);
+  };
+  addEventListener('hashchange', selectFromHash);
+  selectFromHash();
 }
-const clips = [...document.querySelectorAll('video[data-demo]')];
+const clips = [...document.querySelectorAll('video[data-demo], audio[data-demo]')];
 for (const clip of clips) {
-  clip.addEventListener('ended', () => record('demo_complete'));
+  let completed = false;
+  clip.addEventListener('ended', () => {
+    if (!completed) record('demo_complete', clip.dataset.demo);
+    completed = true;
+  });
   let started = false;
   clip.addEventListener('play', () => {
-    if (!started) { started = true; record('demo_start'); }
+    if (!started) { started = true; record('demo_start', clip.dataset.demo); }
     for (const other of clips) if (other !== clip) other.pause();
   });
   const fallback = clip.closest('figure')?.querySelector('[data-media-failure]');
   const showFailure = () => {
-    if (fallback && fallback.hidden) { fallback.hidden = false; record('demo_error'); }
+    if (fallback && fallback.hidden) { fallback.hidden = false; record('demo_error', clip.dataset.demo); }
   };
   clip.addEventListener('error', showFailure);
   for (const source of clip.querySelectorAll('source')) source.addEventListener('error', showFailure);
@@ -93,27 +104,41 @@ document.addEventListener('visibilitychange', () => {
   if (document.hidden) for (const clip of clips) clip.pause();
 });
 for (const button of document.querySelectorAll('[data-copy]')) {
+  const isPhone = button.dataset.copy === 'number';
+  const field = isPhone ? null : document.getElementById('pc-url');
+  const manual = field?.closest('details');
+  if (manual) manual.hidden = true;
   button.hidden = false;
   button.addEventListener('click', async () => {
-    const isPhone = button.dataset.copy === 'number';
-    const value = isPhone ? '+62 896-7337-5779' : 'https://expertmotion.biz.id/';
+    if (button.hasAttribute('aria-busy')) return;
+    const value = isPhone ? button.closest('section').querySelector('a[href^="tel:"]').textContent.trim() : field.value;
     const status = button.closest('section').querySelector('[data-copy-status]');
+    button.setAttribute('aria-busy', 'true');
     try {
       await navigator.clipboard.writeText(value);
       status.textContent = isPhone ? 'Nomor disalin.' : 'Tautan disalin.';
+      if (!isPhone) record('copy_pc_link');
     } catch {
       status.textContent = `Salin secara manual. ${value}`;
+      if (manual) {
+        manual.hidden = false;
+        manual.open = true;
+        record('copy_pc_link_failed');
+      }
+    } finally {
+      button.removeAttribute('aria-busy');
     }
-    if (!isPhone) record('copy_pc_link');
   });
 }
 
 // Opt-in adapter boundary. No storage or external transport is installed here.
 const eventNames = new Set(['demo_start','demo_complete','demo_error','example_select','feature_open',
-  'pricing_view','api_cost_open','copy_pc_link','wa_buy_click','wa_question_click']);
-function record(name) {
+  'pricing_view','api_cost_open','copy_pc_link','copy_pc_link_failed','wa_buy_click','wa_question_click']);
+function record(name, example) {
   if (!eventNames.has(name) || typeof window.expertmotionMeasure !== 'function') return;
-  try { window.expertmotionMeasure({name, page:location.pathname}); } catch {}
+  const payload = {name, page:location.pathname};
+  if (example) payload.example = example;
+  try { window.expertmotionMeasure(payload); } catch {}
 }
 document.addEventListener('click', event => {
   const cta = event.target.closest('[data-checkout],[data-ask]');
@@ -132,8 +157,10 @@ if (pricing && observe) {
 }
 
 const expiry = document.documentElement.dataset.offerExpires;
-if (expiry) {
+const offerVersion = document.documentElement.dataset.offerVersion;
+if (offerVersion) {
   let refreshTimer;
+  const fallbackHref = document.documentElement.dataset.offerFallback;
   const confirmPrice = (href) => {
     for (const node of document.querySelectorAll('[data-price]')) node.textContent = 'Konfirmasi harga melalui WhatsApp';
     for (const node of document.querySelectorAll('[data-promo-copy]')) node.hidden = true;
@@ -155,13 +182,13 @@ if (expiry) {
       const offer = await response.json();
       const ageMs = 1000 * (Number(response.headers.get('Age')) || 0);
       const serverTime = Date.parse(response.headers.get('Date') ?? '') + ageMs;
-      if (!Number.isFinite(serverTime) || offer.expiresAt !== expiry || serverTime >= Date.parse(expiry)) {
-        confirmPrice(offer.fallback);
+      if (!Number.isFinite(serverTime) || offer.version !== offerVersion || (offer.expiresAt ?? undefined) !== expiry || (expiry && serverTime >= Date.parse(expiry))) {
+        confirmPrice(fallbackHref);
         return;
       }
-      refreshTimer = setTimeout(verifyOffer, Math.min(Date.parse(expiry) - serverTime + 1000, 60000));
+      refreshTimer = setTimeout(verifyOffer, expiry ? Math.min(Date.parse(expiry) - serverTime + 1000, 60000) : 60000);
     } catch {
-      confirmPrice(document.documentElement.dataset.offerFallback);
+      confirmPrice(fallbackHref);
     }
   }
   addEventListener('pageshow', verifyOffer);
@@ -169,7 +196,7 @@ if (expiry) {
 }
 
 const hero = document.querySelector('#hero');
-if (hero) {
+if (hero && !reduced.matches && !navigator.connection?.saveData) {
   const idle = fn => 'requestIdleCallback' in window ? requestIdleCallback(fn, {timeout:1500}) : setTimeout(fn,250);
   const mount = () => idle(() => import('/assets/js/bg.js?v=2').then(module => module.bootBackground(hero)).catch(() => {}));
   if (document.readyState === 'complete') mount();

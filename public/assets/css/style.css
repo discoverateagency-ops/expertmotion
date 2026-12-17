@@ -285,7 +285,6 @@ table .amount{color:var(--ink)}
 @keyframes editor-playhead{from{transform:translateX(-34cqw)}to{transform:translateX(0)}}
 @media(prefers-reduced-motion:reduce){.editor.is-moving .editor-playhead{animation:none}}
 
-/* PRD 10: short routes from the hero to the example and purchase prerequisites. */
 .hero-wrap{padding-block:28px 18px}
 .hero .section-marker{margin-bottom:12px}
 .hero-copy h1{margin-bottom:12px;font-size:clamp(32px,4.3vw,56px)}
@@ -320,3 +319,23 @@ table .amount{color:var(--ink)}
 [data-demo-picker] button, [data-media-failure] button{min-height:44px;padding:6px 12px;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px}
 [data-demo-picker] button[aria-pressed=true]{border-color:var(--accent)}
 .pc-tools{min-height:44px}
+.actions a,.mobile-menu a{display:inline-flex;align-items:center;min-width:44px;min-height:44px}
+.hero .actions{gap:4px 20px}
+.pc-tools{margin-top:10px}
+.pc-tools button[aria-busy=true]{cursor:progress}
+.pc-manual summary,.text-section details>summary{min-height:44px;padding-block:10px;cursor:pointer}
+.pc-manual label,.pc-manual input{display:block}
+.pc-manual input{width:min(100%,340px);min-height:44px;padding:6px 10px;color:var(--ink);background:var(--panel);border:1px solid var(--rule);border-radius:6px}
+[data-copy-status]:empty{min-height:0;margin:0}
+.wa{right:max(10px,env(safe-area-inset-right));bottom:max(12px,env(safe-area-inset-bottom))}
+.wa:focus-visible{outline-offset:3px}
+.demo-player{margin:12px 0}
+.demo-player video,.demo-player img{display:block;max-width:100%;height:auto;max-height:52vh;object-fit:contain;background:var(--panel)}
+.demo-player audio{width:100%}
+[data-demo-picker]{display:flex;flex-wrap:wrap;gap:8px;margin-block:12px}
+@media(max-width:600px){
+ .site-header:has(.menu-toggle[hidden]) .header-inner{flex-wrap:wrap;padding-block:8px}
+ .site-header:has(.menu-toggle[hidden]) .desktop-nav{justify-content:flex-start}
+ .site-header:has(.menu-toggle[hidden]) .desktop-nav a{display:inline-flex;align-items:center;min-height:44px}
+ .mobile-menu:not([hidden]){max-height:calc(100dvh - 58px);overflow:auto}
+}

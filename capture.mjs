@@ -1,14 +1,15 @@
 import { mkdir, writeFile } from 'node:fs/promises';
-import { dirname, join } from 'node:path';
 import { JSDOM } from '../Code/node_modules/jsdom/lib/api.js';
 
 const origin = 'https://expertmotion.biz.id';
-const root = new URL('./public/', import.meta.url);
-const evidence = new URL('./evidence/', import.meta.url);
+const snapshot = new URL(`./capture-baseline-${Date.now()}/`, import.meta.url);
+const root = new URL('public/', snapshot);
+const evidence = new URL('evidence/', snapshot);
 await mkdir(evidence, { recursive: true });
 const status = [];
 const seen = new Set();
-const queue = ['/sitemap.xml', '/robots.txt', '/llms.txt', '/offer.json', '/halaman-tidak-ada-prd10/'];
+const missing = '/halaman-tidak-ada-prd10/';
+const queue = ['/sitemap.xml', '/robots.txt', '/llms.txt', '/offer.json', '/assets/js/bg.js?v=2', missing];
 async function get(url) {
   const response = await fetch(url, { redirect: 'manual', signal: AbortSignal.timeout(12000) });
   const bytes = Buffer.from(await response.arrayBuffer());
@@ -21,7 +22,7 @@ async function capture(path) {
   if (url.origin !== origin || seen.has(url.pathname)) return;
   seen.add(url.pathname);
   const { response, bytes } = await get(url.href);
-  if (!response.ok && response.status !== 404) throw new Error(`${url} returned ${response.status}`);
+  if (!response.ok && !(response.status === 404 && url.pathname === missing)) throw new Error(`${url} returned ${response.status}`);
   const target = response.status === 404 ? '404.html' : url.pathname.endsWith('/') ? `${url.pathname.slice(1)}index.html` : url.pathname.slice(1);
   const file = new URL(target, root);
   await mkdir(new URL('.', file), { recursive: true });
@@ -31,7 +32,7 @@ async function capture(path) {
   if (target === 'sitemap.xml') for (const match of bytes.toString().matchAll(/<loc>(.*?)<\/loc>/g)) add(match[1]);
   if (mime.includes('text/html')) {
     const dom = new JSDOM(bytes.toString());
-    for (const element of dom.window.document.querySelectorAll('[src], link[rel="stylesheet"], link[rel="icon"], link[rel="manifest"], link[rel="preload"], meta[property="og:image"], meta[name="twitter:image"]')) {
+    for (const element of dom.window.document.querySelectorAll('[src], link[rel="stylesheet"], link[rel="icon"], link[rel="apple-touch-icon"], link[rel="manifest"], link[rel="preload"], meta[property="og:image"], meta[name="twitter:image"]')) {
       add(element.getAttribute('src') ?? element.getAttribute('href') ?? element.getAttribute('content'));
     }
     dom.window.close();

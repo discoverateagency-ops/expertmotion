@@ -1,0 +1,16 @@
+{
+  "mediaFixture": {
+    "initiallyPaused": true,
+    "firstPlayed": true,
+    "switched": true,
+    "onlyHeroPlays": true,
+    "failureVisible": true,
+    "retryHidden": true
+  },
+  "staleTab": {
+    "before": "Rp299.000",
+    "after": "Konfirmasi harga melalui WhatsApp",
+    "oldPriceInWhatsApp": false,
+    "oldOfferInSchema": false
+  }
+}

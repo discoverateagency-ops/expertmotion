@@ -1,6 +1,6 @@
 # Expertmotion
 
-> Expertmotion adalah software edit video dengan AI buatan PT Global Digital Niaga untuk kreator dan usaha kecil di Windows 10/11 64-bit. Lisensinya dibayar sekali dan berlaku seumur hidup untuk 1 komputer.
+> Expertmotion adalah aplikasi edit video AI buatan PT Global Digital Niaga untuk kreator dan usaha kecil di Windows 10/11 64-bit. Lisensinya dibayar sekali untuk 1 komputer Windows.
 
 ## Fakta utama
 
@@ -11,7 +11,7 @@
 - 10 pilihan suara bahasa Indonesia dengan model lokal, serta 51 lagu instrumental bebas royalti (CC0).
 - Claude Desktop dan Claude Code dapat terhubung melalui MCP.
 - Periksa pilihan ekspor lokal yang ditampilkan oleh installer dan kemampuan PC.
-- Windows 10/11 64-bit, minimal 8 GB RAM (disarankan 16 GB), minimal 5 GB ruang kosong, GPU opsional.
+- Windows 10/11 64-bit, RAM minimal 8 GB (16 GB disarankan), dan ruang dasar 5 GB. Siapkan ruang tambahan untuk rekaman, cache, model dan hasil ekspor. GPU opsional untuk edit dasar.
 - PT Global Digital Niaga, Jl. Kemang Utara No.25A, Jakarta Selatan, DKI Jakarta, Indonesia.
 - Hubungi [WhatsApp Expertmotion](https://wa.me/6289673375779) untuk informasi dan pembelian.
 
@@ -31,5 +31,5 @@
 - [Menghubungkan Claude ke Expertmotion lewat MCP](https://expertmotion.biz.id/blog/apa-itu-mcp-hubungkan-claude-ke-expertmotion/): Kenali cara Claude memakai alur Expertmotion untuk membantu penyuntingan.
 - [Panduan memakai Paket Motion dan Sisipan Cerita](https://expertmotion.biz.id/blog/paket-motion-dan-sisipan-cerita/): Atur tampilan satu seri dan tambahkan grafis sesuai kebutuhan tiap adegan.
 
-- Konfirmasi harga lisensi satu komputer melalui WhatsApp.
+- Minta konfirmasi harga lisensi dan total pembayaran lewat WhatsApp sebelum transfer.
 - [Panduan mulai](https://expertmotion.biz.id/panduan/mulai/)
