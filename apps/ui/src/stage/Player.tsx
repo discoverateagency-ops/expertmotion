@@ -1,10 +1,10 @@
 // Player (stage.player.*): Remotion <Player> rendering ExpertmotionTimeline with inputProps = current Composition Model +
 // media URLs from the preview media grant (ported Preview: fit-to-box sizing, safe-area overlay, draft/full, indicators).
-import { useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type ComponentType } from 'react';
 import { Player as RemotionPlayer, type PlayerRef } from '@remotion/player';
 import { ChevronLeft, ChevronRight, Maximize, Menu, MessageSquare, Minimize, Pause, Play, RefreshCw, Sparkles, Upload } from 'lucide-react';
 import { ExpertmotionTimeline, calculateMetadata, safeAreaFor, type AssetUrls, type EngineInputProps } from '@expertmotion/engine';
-import { applyOperations, deriveTiming, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
+import { applyOperations, deriveTiming, frameInUnits, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
 import { compileDefaults, getPreset } from '@expertmotion/catalogue';
 import { newId } from '@expertmotion/shared';
 import { useStore } from '../state/store.js';
@@ -14,7 +14,7 @@ import { playerBus } from './playerBus.js';
 import { CanvasHandles, type CanvasGesture } from './CanvasHandles.js';
 import { ItemMenu, type ItemMenuAnchor } from './ItemMenu.js';
 import { RecentStrip } from '../screens/StartScreen.js';
-import { canvasItemOf, transformEditOf, withLiveTransform, type Xf } from './canvas-transform.js';
+import { canvasItemOf, hitTest, transformEditOf, withLiveTransform, type Xf } from './canvas-transform.js';
 import { playerPrefsFor, playerPrefsPatch, type PlayerPrefs } from '../prefs.js';
 import type { AppState } from '../state/reducer.js';
 import type { ApiClient } from '../api/client.js';
@@ -171,6 +171,9 @@ export function StagePlayer() {
   const model = useMemo(() => (base && canvasItem && liveXf ? withLiveTransform(base, canvasItem, liveXf) : base), [base, canvasItem, liveXf]);
   const inputProps = useMemo<EngineInputProps | null>(() => (model ? { model, assets, quality: draft ? 'draft' : 'full' } : null), [model, assets, draft]);
   const meta = useMemo(() => (inputProps ? calculateMetadata({ props: inputProps }) : null), [inputProps]);
+  // QA 2026-11-28 ("preview selalu lagging"): a NEW inputProps object on every Player render (each frameupdate sets the time)
+  // made Remotion re-render the whole composition and re-check its media every frame (~11 fps at 30). One object per model.
+  const playerInputProps = useMemo(() => (inputProps ? { ...(inputProps as unknown as Record<string, unknown>), safePreview } : null), [inputProps, safePreview]);
   const fps = meta?.fps ?? 30;
   const durationMs = meta ? (meta.durationInFrames / meta.fps) * 1000 : 0;
   const exportDims = useMemo(() => (model ? calculateMetadata({ props: { model, assets: {}, quality: 'full' } }) : null), [model]);
@@ -267,6 +270,7 @@ export function StagePlayer() {
 
   const fit = meta ? Math.min((size.w - 32) / meta.width, (size.h - 32) / meta.height) : 1;
   const w = meta ? Math.max(1, Math.floor(meta.width * fit)) : 0, h = meta ? Math.max(1, Math.floor(meta.height * fit)) : 0;
+  const playerStyle = useMemo(() => ({ width: w, height: h }), [w, h]);
   // Round 2 (QA 2026-10-29 "weight-500 headings look heavier in the Player than in the MP4"): the Player and the export load the
   // same bundled font files and weights (pixel parity at 1080×1920: ≤ 0.5 % of pixels differ). The heavier look came from Chrome
   // rasterising the text AT the preview scale (hinting at ~8 px); the export is rasterised at full size and then shown smaller.
@@ -295,6 +299,10 @@ export function StagePlayer() {
     return () => clearTimeout(id);
   }, [waiting]);
   const reload = () => { void runtime.api.issueMediaGrant(state.project?.id ?? '').then((g) => dispatch({ type: 'grant', grant: g })).catch(() => undefined); setRemountKey((k) => k + 1); };
+  // stable Player props (see playerInputProps): the fallback reads the latest handlers through a ref
+  const fallbackRef = useRef<(p: { error: Error }) => React.ReactNode>(() => null);
+  fallbackRef.current = ({ error }) => <PreviewErrorView error={error} onError={onPreviewError} retrying={autoRetrying} reload={reload} openRecovery={() => actions.setScreen({ kind: 'project.recover' })} />;
+  const errorFallback = useCallback((p: { error: Error }) => fallbackRef.current(p), []);
   useEffect(() => { previewErrors.current = 0; setSafePreview(false); }, [pid]);
   const toggleDraft = () => {
     const next = !pp.draft;
@@ -305,8 +313,26 @@ export function StagePlayer() {
     if (!canvasItem || !head) return '';
     if (canvasItem.kind === 'clip') { const i = head.tracks.video.findIndex((c) => c.id === canvasItem.id); return t('ui.stage.player.canvas.clip', { n: i + 1 }); }
     if (canvasItem.kind === 'image') { const o = head.tracks.overlay.find((x) => x.id === canvasItem.id); return o?.kind === 'image' ? state.assets.find((a) => a.id === o.assetId)?.name ?? t('ui.stage.timeline.kind.image') : ''; }
+    if (canvasItem.kind === 'text') { const x = head.tracks.text.find((v) => v.id === canvasItem.id); return x ? `“${x.text.slice(0, 40)}”` : t('ui.stage.timeline.kind.text'); }
+    if (canvasItem.kind === 'video') return t('ui.stage.timeline.kind.clip');
     return t('ui.stage.timeline.kind.shape');
   })();
+  // QA 2026-11-28 (CapCut-style): a click on the picture selects the element under the pointer (texts, pills, icons, panels,
+  // pictures, the face bubble, then the clip); clicking the same spot again cycles to the element underneath; an empty spot
+  // plays / pauses like before. Dragging then works through the canvas handles.
+  const lastPick = useRef<{ x: number; y: number; ids: string[] } | null>(null);
+  const onCanvasClick = (e: React.MouseEvent<HTMLDivElement>) => {
+    if (!head || preview || !meta) return;
+    if (playing) { ref.current?.pause(); return; }
+    const r = e.currentTarget.getBoundingClientRect(), fr = frameInUnits(head.settings.ratio, head.settings.customRatio), k = r.width / fr.w;
+    const p = { x: (e.clientX - r.left) / k, y: (e.clientY - r.top) / k };
+    const same = lastPick.current && Math.hypot(lastPick.current.x - p.x, lastPick.current.y - p.y) < 12;
+    const dims = (id: string) => { const a = state.assets.find((x) => x.id === id); return a ? { width: a.width, height: a.height } : null; };
+    const hit = hitTest(head, ms, p, dims, same ? lastPick.current!.ids : []);
+    if (!hit) { lastPick.current = null; if (state.selection.length) actions.select([]); else ref.current?.toggle(); return; }
+    lastPick.current = { x: p.x, y: p.y, ids: same ? [...lastPick.current!.ids, hit.id!] : [hit.id!] };
+    actions.select([hit]);
+  };
   const showHandles = !!canvasItem && ms >= canvasItem.fromMs && ms < canvasItem.toMs && !state.headLoading;
   const commitTransform = (xf: Xf, g: CanvasGesture) => {
     if (!canvasItem) return;
@@ -367,11 +393,11 @@ export function StagePlayer() {
             <RecentStrip />
           </div>
         ) : (
-          <div ref={rasterRef} className="relative em-raster" style={{ width: w, height: h }}>
-            <RemotionPlayer key={remountKey} ref={ref} component={Timeline} inputProps={{ ...(inputProps as unknown as Record<string, unknown>), safePreview }}
+          <div ref={rasterRef} className="relative em-raster" style={{ width: w, height: h }} onClick={onCanvasClick} data-el="stage.player.canvas.pick">
+            <RemotionPlayer key={remountKey} ref={ref} component={Timeline} inputProps={playerInputProps ?? {}}
               durationInFrames={meta.durationInFrames} compositionWidth={meta.width} compositionHeight={meta.height} fps={meta.fps}
-              style={{ width: w, height: h }} controls={false} loop={pp.loop} clickToPlay spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense initialFrame={Math.min(meta.durationInFrames - 1, Math.round((state.playheadMs / 1000) * meta.fps))}
-              errorFallback={({ error }) => <PreviewErrorView error={error} onError={onPreviewError} retrying={autoRetrying} reload={reload} openRecovery={() => actions.setScreen({ kind: 'project.recover' })} />} />
+              style={playerStyle} controls={false} loop={pp.loop} clickToPlay={false} spaceKeyToPlayOrPause={false} acknowledgeRemotionLicense initialFrame={Math.min(meta.durationInFrames - 1, Math.round((state.playheadMs / 1000) * meta.fps))}
+              errorFallback={errorFallback} />
             {safePreview && !loading && (
               <div data-el="stage.player.state.safe" role="status" className="absolute bottom-2 left-2 right-2 flex items-center justify-between gap-2 rounded-[6px] bg-em-panel/90 px-2 py-1 text-[11px] text-em-warn">
                 <span>{t('ui.stage.player.error.safe')}</span>

@@ -86,7 +86,7 @@ export interface Risk { code: string; message: string; severity: 'info' | 'warn'
 export interface Usage { model: string; inputTokens: number; outputTokens: number; costUsd: number | null; approximate: boolean; /** ADR-040: prompt tokens served from the provider's cache */ cacheReadTokens?: number; cacheWriteTokens?: number }
 export type PlanStatus = 'draft' | 'valid' | 'invalid' | 'stale' | 'executing' | 'executed' | 'failed' | 'cancelled';
 export interface PlanDto {
-  id: Id; projectId: Id; baseVersion: string; origin: 'compile' | 'editor-agent'; goal: string; steps: PlanStep[]; touchesLockedKeys: string[]; risks: Risk[];
+  id: Id; projectId: Id; baseVersion: string; origin: 'compile' | 'editor-agent' | 'external'; /** ADR-044: the MCP client that wrote an external plan */ client?: string; goal: string; steps: PlanStep[]; touchesLockedKeys: string[]; risks: Risk[];
   notes?: string; status: PlanStatus; validation: Array<{ path: string; message: string; code: string }>; usage?: Usage; stale?: boolean; headHash?: string;
   /** R-071: the picks this plan was made from and the agent run that made it (review U1 re-plans the same picks; U2 cancels only this run's plan). */
   intentIds?: Id[]; agentRunId?: Id | null;
@@ -121,7 +121,7 @@ export interface RecoverySummaryDto {
   ingests: Array<{ assetId: Id; projectId: Id; name: string }>; plans: Array<{ planId: Id; projectId: Id }>; checkpoints: { offered: Id[]; imported: Id[] };
 }
 
-export type ProviderKind = 'openrouter' | 'openai' | 'anthropic' | 'google' | 'custom';
+export type ProviderKind = 'openrouter' | 'openai' | 'anthropic' | 'google' | 'meta' | 'custom';
 export interface ConnectionDto {
   id: Id; provider: ProviderKind; label: string; baseUrl: string | null; secretHint: string; status: 'unvalidated' | 'valid' | 'invalid'; validatedAt: Iso | null;
   modelsFetchedAt: Iso | null; budgetMonthUsd: number | null; createdAt: Iso; updatedAt: Iso;
@@ -198,7 +198,7 @@ export interface LicenseDto {
   warnings?: string[]; code?: string | null; licenseeName?: string | null; clockAnomaly?: boolean;
 }
 export interface SettingsDto {
-  privateMode: boolean; outputFolder: string; autoPlan: boolean; /** FR-216 "Izinkan riset internet" (default on) */ webResearch?: boolean; uiLanguage: Lang; theme: 'dark' | 'light' | 'system'; defaultPerformanceProfile: PerformanceProfile;
+  privateMode: boolean; outputFolder: string; autoPlan: boolean; /** FR-216 "Izinkan riset internet" (default on) */ webResearch?: boolean; /** ADR-044 Hubungkan Claude (MCP) */ mcpEnabled?: boolean; mcpAllowApply?: boolean; uiLanguage: Lang; theme: 'dark' | 'light' | 'system'; defaultPerformanceProfile: PerformanceProfile;
   defaultRatio: Ratio; defaultResolution: Resolution; defaultFps: Fps; checkUpdates: boolean; diagnosticsIncludeStructure: boolean;
   /** FR-004 onboarding record (server-side); absent on older services / the mock. */
   onboardingDone?: boolean; onboardingSkippedSteps?: OnboardingStep[];
@@ -291,7 +291,7 @@ export interface HealthDto {
 /** ADR-028 / FR-179: cut at the playhead (op:element.split per item). */
 export interface SplitEdit { atMs: number; items: Array<{ kind: 'clip' | 'text' | 'image' | 'shape' | 'audio'; id: Id }> }
 /** ADR-028 / FR-180: picture position / zoom / rotation (op:element.setTransform); x / y fractions of the frame, scale 1 = fit, degrees. */
-export interface TransformEdit { kind: 'clip' | 'image' | 'shape'; id: Id; x?: number; y?: number; scale?: number; rotation?: number }
+export interface TransformEdit { kind: 'clip' | 'image' | 'shape' | 'text' | 'video'; id: Id; x?: number; y?: number; scale?: number; rotation?: number }
 /** ADR-031 / FR-192 / FR-193: Delete or Duplicate Timeline items (R-060 `itemsEdit`; effect ids `<clipId>|<presetId>`). */
 export interface ItemsEdit { action: 'remove' | 'duplicate' | 'paste'; items: Array<{ kind: 'clip' | 'text' | 'image' | 'shape' | 'audio' | 'cut' | 'effect' | 'background' | 'caption' | /** FR-28x OverlayVideo (face bubble) */ 'video'; id?: string; index?: number }>;
   /** FR-256: Paste — in-app clipboard snapshots rebuilt at `atMs` (items empty). */
@@ -373,3 +373,6 @@ export const EVENT_NAMES: readonly EventName[] = [
   'model.failed', 'hardware.tick', 'license.changed', 'settings.changed', 'service.notice',
 ];
 export type ServiceEvent = { [K in EventName]: { name: K; data: EventMap[K] & EventEnvelope } }[EventName];
+
+/** ADR-044: GET /mcp/status (Penyedia AI ▸ Hubungkan Claude). */
+export interface McpStatusDto { enabled: boolean; allowApply: boolean; privateMode: boolean; available: boolean; client: { name: string; at: string } | null; exePath: string | null; /** the installed stdio bridge, resources\mcp\expertmotion-mcp.ps1 (null in development) */ bridgePath: string | null; tools: number }

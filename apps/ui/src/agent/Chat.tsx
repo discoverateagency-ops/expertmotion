@@ -717,7 +717,7 @@ export function ChatHeader({ mode, setMode, layout }: { mode: AgentKind; setMode
         {limit ? `${formatNumber(Math.min(100, (used / limit) * 100), lang, used / limit < 0.1 ? 1 : 0)} %` : formatTokens(used, lang)}
       </span>}
       <span title={help} aria-label={help} className="shrink-0 text-em-muted"><CircleHelp size={14} /></span>
-      <ChatMenu />
+      <ChatMenu agent={agent} />
       <IconButton el="agent.chat.maximize" size={28} aria-pressed={layout.maximized} label={layout.maximized ? t('ui.agent.chat.restore') : t('ui.agent.chat.maximize.one')}
         icon={layout.maximized ? <Minimize2 size={14} /> : <Maximize2 size={14} />} onClick={layout.onToggleMax} />
     </div>

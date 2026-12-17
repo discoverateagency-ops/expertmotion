@@ -33,6 +33,12 @@ export class MusicLibraryService {
     return (o.q ? rankTracks(o.q, base) : [...base]).map((t) => this.dto(t));
   }
   require(id: string): MusicTrack { const t = musicTrack(id); if (!t) throw em('EM-9003', 'Not found.'); return t; }
+  /** QA 2026-11-28 (Reels 58 Versi B had NO music): an agent's trackId is often a title ("Honor Bound") or a near id; resolve it to
+   *  the exact id, a slug of the title, or the best-ranked track for those words — null only when nothing matches. */
+  resolve(idOrTitle: string): MusicTrack | null {
+    const slug = idOrTitle.toLowerCase().normalize('NFKD').replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+    return musicTrack(idOrTitle) ?? musicTrack(slug) ?? MUSIC_LIBRARY.find((t) => t.title.toLowerCase() === idOrTitle.toLowerCase().trim()) ?? rankTracks(idOrTitle, MUSIC_LIBRARY)[0] ?? null;
+  }
 
   /** Starts (or joins) the download of one track; resolves when it is verified on disk. One track at a time. */
   download(id: string): Promise<TrackDto> {

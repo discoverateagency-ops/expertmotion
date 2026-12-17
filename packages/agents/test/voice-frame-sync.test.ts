@@ -57,7 +57,7 @@ describe('voice clips start on their scene frame (nikel)', () => {
       for (const x of offsets(s, assets)) worst = Math.max(worst, Math.abs(x));
     }
     expect(worst).toBeLessThanOrEqual(1000 / 30 + 1e-6);
-  });
+  }, 20_000);   // 300 compositions take ~4.6 s alone; the full suite on a busy PC needs more than the 5 s default
   it('the composer reports scene starts on whole frames, equal to the Engine frame math', () => {
     const { s, assets } = withAssets(NIKEL, { v1: 3333, v2: 3721, v3: 6287, v4: 3899, v5: 2851, v6: 2977, v7: 2203, v8: 4269, v9: 3955 });
     const { m, scenes } = composeWith(s, assets);

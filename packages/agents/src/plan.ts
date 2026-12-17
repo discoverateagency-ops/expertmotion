@@ -15,7 +15,8 @@ export interface PlanContext { model: CompositionModelT; baseVersion: string; as
   /** ADR-039: the project's latest footage analysis and the SFX asset ids (`hooks.sfxAssets`), read by the talking-head composer. */
   footageAnalysis?: FootageAnalysisLike; sfxAssets?: SfxAssets }
 export interface PlanValidation { plan: EditPlanT; issues: Issue[]; predicted?: { model: CompositionModelT; diff: ElementDiff[]; durationMs?: number } }
-export const MAX_OPS = 200, MAX_STEPS = 40;
+// Reels 59 QA: a talking-head recompose removes the previous Reel (~95 ops) and builds the new one (~100+); 200 refused it (EM-2304 → EM-4301).
+export const MAX_OPS = 600, MAX_STEPS = 40;
 
 export const planOps = (plan: Pick<EditPlanT, 'steps'>): OperationT[] => plan.steps.flatMap((s) => s.ops);
 

@@ -64,14 +64,16 @@ export function CanvasHandles({ item, xf, screenW, label, hint, onLive, onCommit
         style={{ left: (b.c.x - b.w / 2) * k, top: (b.c.y - b.h / 2) * k, width: b.w * k, height: b.h * k, transform: `rotate(${xf.rotation}deg)` }}
         onPointerDown={(e) => begin('move', e)} onClick={(e) => e.stopPropagation()} onDoubleClick={(e) => { e.stopPropagation(); reset(); }}
         onContextMenu={onMenu ? (e) => { e.preventDefault(); e.stopPropagation(); onMenu({ x: e.clientX, y: e.clientY }); } : undefined}>
-        {CORNERS.map((c) => (
+        {!item.moveOnly && CORNERS.map((c) => (
           <span key={c} data-el="stage.player.canvas.handle" data-handle={c} aria-hidden onPointerDown={(e) => begin(c, e)}
             className="absolute h-3 w-3 rounded-[2px] border border-black/60 bg-white"
             style={{ cursor: CURSOR[c], ...(c.includes('n') ? { top: -7 } : { bottom: -7 }), ...(c.includes('w') ? { left: -7 } : { right: -7 }) }} />
         ))}
+        {!item.moveOnly && <>
         <span aria-hidden className="absolute left-1/2 top-[-22px] h-[16px] w-px bg-em-accent" />
         <span data-el="stage.player.canvas.handle" data-handle="rotate" aria-hidden onPointerDown={(e) => begin('rotate', e)}
           className="absolute left-1/2 top-[-30px] h-3.5 w-3.5 -translate-x-1/2 cursor-grab rounded-full border border-black/60 bg-white" />
+        </>}
       </div>
     </div>
   );

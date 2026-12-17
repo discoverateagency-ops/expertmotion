@@ -351,6 +351,8 @@ Allow-list (`provider`): `openrouter.ai`, `api.openai.com`, `api.anthropic.com`,
 
 ### 6.1 MCP façade design sketch (post-MVP; conditions in §2.3)
 
+> **Built 2026-11-29 (ADR-044).** The shipped façade follows this sketch with three changes: its own MCP token instead of the Service Token, a PowerShell stdio bridge `resources\mcp\expertmotion-mcp.ps1` for the clients (Electron gets no stdio pipes on Windows) (it reads the current port + token from `<dataDir>/mcp-connection.json`), and an opt-in Creator switch that also allows `apply_plan` / `undo` / `export_video`. The Editor brief (`get_editor_brief`) and `submit_plan` reuse the Editor Agent's envelope, prompt, parser and validator, so an external plan is checked exactly like an in-app one. Tools and errors: API_SPECIFICATION §6.19.
+
 ```
 External assistant (Claude Desktop / IDE agent)
    │  Streamable HTTP, JSON-RPC 2.0, Authorization: Bearer <Service Token>

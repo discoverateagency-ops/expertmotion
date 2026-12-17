@@ -16,6 +16,11 @@ export const SettingsSchema = z.object({
   // FR-286: "Profil kanal" — the Creator's standing channel rules (format, tone, caption style, sources policy), injected into the
   // Brainstorming context and the Editor envelope on every run. Plain text, ≤ 6000 characters.
   channelProfile: z.string().max(6000).default(''),
+  // ADR-044 "Hubungkan Claude (MCP)": an assistant like Claude Desktop / Claude Code may connect over the local MCP endpoint
+  // (off by default; Private Mode blocks it). `mcpAllowApply`: it may also Execute its plans, undo and export (default: the Creator
+  // presses Terapkan on the Plan Card).
+  mcpEnabled: z.boolean().default(false),
+  mcpAllowApply: z.boolean().default(false),
   autosaveDebounceMs: z.number().int().min(500).max(10_000).default(2000),
   autosaveMaxMs: z.number().int().min(1000).max(10_000).default(5000),
   telemetry: z.literal(false).default(false),

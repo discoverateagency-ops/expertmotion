@@ -51,6 +51,10 @@ describe('reels helpers (pure)', () => {
     expect(prdReady('…\n\nPRD siap.')).toBe(true);
     expect(prdReady('PRD siap')).toBe(true);
     expect(prdReady('PRD siap? belum')).toBe(false);
+    // Reels 59 QA: a closing sentence after "PRD siap." still offers the approval
+    expect(prdReady(['7. Pemeriksaan', '', "PRD siap. Silakan periksa — kalau setuju, bilang 'oke' atau 'kirim', baru saya teruskan ke Editor."].join(String.fromCharCode(10)))).toBe(true);
+    expect(prdReady('**PRD siap.**')).toBe(true);
+    expect(prdReady('Bagian ini belum PRD siap untuk dikirim karena cek fakta belum selesai, nanti saya lanjutkan.')).toBe(false);
     expect(channelProfileRatio('Kanal Reels edukasi, 9:16, di bawah 60 detik')).toBe('9:16');
     expect(channelProfileRatio('YouTube Shorts harian')).toBe('9:16');
     expect(channelProfileRatio('Video YouTube panjang 16:9')).toBe('16:9');
@@ -71,6 +75,8 @@ describe('reels helpers (pure)', () => {
     expect(footagePair(assets)).toEqual({ video: 'v', audio: 'b' });
     expect(footagePair(assets.filter((a) => a.kind !== 'audio'))).toBeNull();
     expect(footagePair([...assets, { id: 'v2', kind: 'video', status: 'ready', name: 'b-roll.mp4' }], ['v2'])).toEqual({ video: 'v2', audio: 'b' });
+    // Reels 59 QA: the real master name carries its extension and may be listed first
+    expect(footagePair([{ id: 'm2', kind: 'video', status: 'ready', name: 'Reels-59 · master.mp4' }, ...assets])).toEqual({ video: 'v', audio: 'b' });
   });
   it('documents every new element id in ELEMENT_IDS.md', () => {
     const ids = new Set(parseElementIds());
@@ -278,5 +284,25 @@ describe('export: Cover (JPG)', () => {
     const outs = await runtime.api.listOutputs((await runtime.api.listProjects()).items[0]!.id);
     expect(outs.items[0]).toMatchObject({ kind: 'still' });
     expect(outs.items[0]!.fileName).toMatch(/\.jpg$/);
+  }, 20_000);
+});
+
+// Reels 59 QA: R-083 had no button, so an outdated PRD could never leave the Diskusi thread.
+describe('chat menu: Mulai obrolan baru', () => {
+  it('is disabled while empty, asks once, then empties only this conversation', async () => {
+    const { runtime } = await renderEditor('sample');
+    await connect(runtime);
+    chatComposer('brainstorm');
+    await act(async () => { fireEvent.click(el('agent.chat.menu')!); });
+    expect(el('agent.chat.menu.clear')?.getAttribute('aria-disabled')).toBe('true');
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: 'Escape' });
+    fireEvent.change(chatComposer('brainstorm'), { target: { value: 'Buat PRD untuk Reels 42' } });
+    await act(async () => { fireEvent.keyDown(chatComposer('brainstorm'), { key: 'Enter' }); });
+    await until(() => els('agent.chat.message').some((m) => m.getAttribute('data-agent') === 'brainstorm' && m.getAttribute('data-role') === 'assistant'), 'answer');
+    if (!el('agent.chat.menu.clear')) await act(async () => { fireEvent.click(el('agent.chat.menu')!); });
+    await act(async () => { fireEvent.click(el('agent.chat.menu.clear')!); });
+    expect(els('agent.chat.message').length).toBeGreaterThan(0);                       // first click only asks
+    await act(async () => { fireEvent.click(el('agent.chat.menu.clear.confirm')!); });
+    await until(() => !els('agent.chat.message').some((m) => m.getAttribute('data-agent') === 'brainstorm'), 'thread emptied');
   }, 20_000);
 });

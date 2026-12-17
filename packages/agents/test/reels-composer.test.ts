@@ -4,7 +4,7 @@
 import { describe, expect, it } from 'vitest';
 import fs from 'node:fs';
 import { applyOperations, createEmptyModel, deriveTiming, frameInUnits, hashModel, qualityCheck, textGeometry, validate, type AssetFacts, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
-import { BRAINSTORM_TOOL_NAMES, buildRewriteEnvelope, captionPagesFromWords, composeCover, composeScenes, COVER_BAND, COVER_BAND_OPACITY, COVER_FACE, coverAtMs, coverOps, cutWordsFor, EditPlan, EDITOR_TOOL_NAMES, finalProfile, findSaid, findSaidIndex, previewProfile, REELS, reelsSafeArea, runTool, TALKING_HEAD_CONSTRAINT, TOOL_DEFINITIONS, BRAINSTORM_TOOL_INPUTS, toolSpecs, toolsPromptBlock, validatePlan, wordMatches, wordSimilarity, type AnalysisCut, type ComposeOk, type FootageAnalysisLike, type TimedWord, type VideoSpecT } from '../src/index.js';
+import { correctCaptionWords, reelsVisualProblem, BRAINSTORM_TOOL_NAMES, buildRewriteEnvelope, captionPagesFromWords, composeCover, composeScenes, COVER_BAND, COVER_BAND_OPACITY, COVER_FACE, coverAtMs, coverOps, cutWordsFor, EditPlan, EDITOR_TOOL_NAMES, finalProfile, findSaid, findSaidIndex, previewProfile, REELS, talkFraming, talkFaceY, bubbleFocus, relLuminance, reelsSafeArea, runTool, TALKING_HEAD_CONSTRAINT, TOOL_DEFINITIONS, BRAINSTORM_TOOL_INPUTS, toolSpecs, toolsPromptBlock, validatePlan, wordMatches, wordSimilarity, type AnalysisCut, type ComposeOk, type FootageAnalysisLike, type TimedWord, type VideoSpecT } from '../src/index.js';
 import { BRAINSTORM_SYSTEM, EDITOR_SYSTEM, PROMPT_SET_VERSION } from '../src/prompts.generated.js';
 
 const SPEC = JSON.parse(fs.readFileSync(new URL('./fixtures/talkinghead-spec.json', import.meta.url), 'utf8')) as VideoSpecT;
@@ -150,14 +150,14 @@ describe('talking-head composer on the generic "harga kopi" fixture (6 cuts, 9 s
     expect(r.reels?.credits).toContain('Sumber: Laporan pasar kopi 2026 · dicek 30 Okt 2026');
     expect(r.reels?.credits).toContain('Musik: pustaka CC0, trek cc0-calm-01');
   });
-  it('talk chips: one unit each (pill holds icon + label), staggered left / centre / right in the lower band, never overlapping; the gate reports no overlap', () => {
+  it('talk chips: one unit each (pill holds icon + label), staggered left / centre / right in the wall above the head, never overlapping; the gate reports no overlap', () => {
     const chips = r.elements.filter((e) => e.scene === 0 && e.key.includes(':chip:'));
     expect(chips.length).toBe(3);
     expect(chips.every((e) => e.holds?.startsWith('chip:'))).toBe(true);
     const sorted = [...chips].sort((a, b) => a.box.y0 - b.box.y0);
     for (let k = 1; k < sorted.length; k++) expect(sorted[k]!.box.y0).toBeGreaterThanOrEqual(sorted[k - 1]!.box.y1);
-    expect(sorted[sorted.length - 1]!.box.y1).toBeLessThanOrEqual(1250);
-    expect(sorted[0]!.box.y0).toBeGreaterThan(f.h * 0.4);
+    expect(sorted[sorted.length - 1]!.box.y1).toBeLessThanOrEqual(Math.round(Math.max(0.2, talkFaceY(REELS.focus, { from: 1.12, to: 1.2 }) - REELS.talkFrame.headRoom) * f.h));   // QA 2026-11-28: above the head, never on the mouth
+    expect(sorted[0]!.box.y0).toBeGreaterThan(110);
     expect(chips.map((e) => Math.round(e.box.x0))).toEqual([88, expect.any(Number), expect.any(Number)]);
     expect(chips[2]!.box.x1).toBeCloseTo(f.w - 160, 0);
     const labels = r.elements.filter((e) => e.scene === 0 && e.key.includes(':chip-text:'));
@@ -216,7 +216,8 @@ describe('talking-head composer on the generic "harga kopi" fixture (6 cuts, 9 s
     // the ones not on a word are exactly the whooshes of the silent card and poster, at their scene starts
     expect(sfx.filter((x) => !wordStarts.has(x.anchorMs)).map((x) => [x.kind, x.atMs])).toEqual([['whoosh', r.scenes[2]!.startMs], ['whoosh', r.scenes[8]!.startMs]]);
     const whooshes = sfx.filter((x) => x.kind === 'whoosh');
-    expect(whooshes.length).toBe(8);                                                        // every scene but the hold
+    expect(whooshes.filter((x) => x.what !== 'zoom pop').length).toBe(8);                  // every scene but the hold
+    expect(sfx.filter((x) => x.what === 'zoom pop').length).toBe(2);                         // QA 2026-11-28: each punch-in pop has its whoosh ("naik", "mahal")
     for (const s of speech) { const cut = CUTS.find((c) => c.id === r.reels!.cutIds[speech.indexOf(s)])!; expect(whooshes.some((x) => x.anchorMs === s.startMs + (cut.words[0]!.fromMs - cut.startMs))).toBe(true); }
     expect(sfx.filter((x) => x.kind === 'pop').length).toBe(9);                             // 3 chips + 3 rows (next words) + 3 bars (next words)
     const ticks = sfx.filter((x) => x.kind === 'tick');
@@ -257,7 +258,7 @@ describe('talking-head composer on the generic "harga kopi" fixture (6 cuts, 9 s
     expect(r.risks.filter((x) => x.severity === 'warn')).toEqual([]);
   });
   it('degrades honestly: unknown cut → scene skipped with a risk; no SFX assets → a warn risk and no sfx layers; no analysis → master-missing', () => {
-    const bad = { ...SPEC, scenes: [{ role: 'talk', cut: 'zz' } as VideoSpecT['scenes'][number], ...SPEC.scenes.slice(1)] } as VideoSpecT;
+    const bad = { ...SPEC, scenes: [{ role: 'talk', cut: 'zz', blocks: [{ kind: 'chip', text: 'naik' }] } as VideoSpecT['scenes'][number], ...SPEC.scenes.slice(1)] } as VideoSpecT;
     const { r: r2 } = composed(bad);
     expect(r2.scenes.length).toBe(8);
     expect(r2.risks.some((x) => x.code === 'unknown-cut')).toBe(true);
@@ -402,7 +403,7 @@ describe('media tools, envelope block and prompt set', () => {
     expect(plain.footageAnalysis).toBeUndefined(); expect(plain.capabilities.sceneCompose).not.toContain('TALKING-HEAD MODE');
   });
   it('prompt set v1.9.2: P-1 has the channel profile block and the PRD-first flow, P-2 the talking-head mode and cover.render; both see the preview (FR-310)', () => {
-    expect(PROMPT_SET_VERSION).toBe('1.10.0');
+    expect(PROMPT_SET_VERSION).toBe('1.11.1');
     // build kit (prompt set 1.10.0): the measuring gates in P-1, the look-and-fix loop and bubble gaze rule in P-2
     expect(BRAINSTORM_SYSTEM).toContain('REELS QUALITY RULES'); expect(BRAINSTORM_SYSTEM).toContain('media.cutcheck'); expect(BRAINSTORM_SYSTEM).toContain('ratecheck');
     expect(EDITOR_SYSTEM).toContain('REELS EDITOR RULES'); expect(EDITOR_SYSTEM).toContain('hideMs');
@@ -436,7 +437,9 @@ describe('build kit F3 / A27: the bubble is hidden where the speaker looks down 
 
 describe('build kit S10: every number on screen has a source', () => {
   const explainAt = SPEC.scenes.findIndex((s) => s.role === 'explain');
-  const withScene = (patch: Record<string, unknown>): VideoSpecT => ({ ...SPEC, scenes: SPEC.scenes.map((s, k) => (k === explainAt ? { ...s, source: undefined, ...patch } : s)) } as VideoSpecT);
+  // two icons keep the scene above the visual gate (reelsVisualProblem) so only the source rule is tested here
+  const ICONS2 = [{ kind: 'icon', icon: 'money' }, { kind: 'icon', icon: 'chart-up' }];
+  const withScene = (patch: Record<string, unknown>): VideoSpecT => ({ ...SPEC, scenes: SPEC.scenes.map((s, k) => (k === explainAt ? { ...s, source: undefined, ...patch, blocks: [...ICONS2, ...((patch['blocks'] as unknown[] | undefined) ?? [])] } : s)) } as VideoSpecT);
   const risky = (spec: VideoSpecT) => composed(spec).r.risks.filter((x) => x.code === 'number-without-source').map((x) => x.message);
   it('a figure without a source or an honest tag is a warn risk naming the scene', () => {
     const r = risky(withScene({ heading: 'Harga naik 30%', blocks: [{ kind: 'chip', text: 'naik' }] }));
@@ -457,5 +460,132 @@ describe('build kit S12: explain graphics push in 1.00 → 1.05, talk clips do n
       if (s.role === 'explain') expect(clip.graphicsZoom).toMatchObject({ from: 1, to: 1.05 });
       else expect(clip.graphicsZoom).toBeUndefined();
     });
+  });
+});
+
+// Reels 59 QA (2026-11-27): a text-only Reel ("cuma text doang… anak kecil di CapCut lebih bagus") is sent back for correction.
+describe('visual gate for talking-head Reels', () => {
+  const explainAt = SPEC.scenes.findIndex((s) => s.role === 'explain');
+  const patch = (blocks: unknown[], hookBlocks?: unknown[]) => ({ ...SPEC, scenes: SPEC.scenes.map((s, k) => (k === explainAt ? { ...s, blocks } : k === 0 && hookBlocks ? { ...s, blocks: hookBlocks } : s)) } as VideoSpecT);
+  it('rejects an explain scene with fewer than two visual elements, naming it and listing the icons', () => {
+    const p = reelsVisualProblem(patch([{ kind: 'chip', text: 'Open-source' }, { kind: 'heading', text: 'Judul' }]));
+    expect(p).toContain(`explain scene(s) ${explainAt + 1}`);
+    expect(p).toContain('dam');
+    const r = composeScenes(patch([{ kind: 'chip', text: 'x' }]), { model: empty(), assets: ASSETS, tier: 'T1', footageAnalysis: ANALYSIS });
+    expect(r.ok).toBe(false);
+  });
+  it('accepts icons on words, a row list, a big stat, or icon chips', () => {
+    expect(reelsVisualProblem(patch([{ kind: 'icon', icon: 'dam', at: { say: 'bendungan' } }, { kind: 'icon', icon: 'power-tower' }]))).toBeNull();
+    expect(reelsVisualProblem(patch([{ kind: 'rows', rows: [{ title: 'a' }, { title: 'b' }] }]))).toBeNull();
+    expect(reelsVisualProblem(patch([{ kind: 'stat', value: '89', unit: '%', label: 'x' }]))).toBeNull();
+    expect(reelsVisualProblem(patch([{ kind: 'chip', icon: 'lock', text: 'Satu celah' }, { kind: 'tag', icon: 'warning', text: 'OPINI', tone: 'opinion' }]))).toBeNull();
+  });
+  it('asks for stamps on a bare hook', () => {
+    const ok = [{ kind: 'icon', icon: 'dam' }, { kind: 'icon', icon: 'bus' }];
+    expect(reelsVisualProblem(patch(ok, []))).toMatch(/hook/);
+    expect(reelsVisualProblem(patch(ok, [{ kind: 'tag', text: 'SUDAH MULAI?', tone: 'warn', at: { say: 'mulai' } }]))).toBeNull();
+  });
+});
+
+// Reels 59 QA: "susun ulang" on a project that already holds the Reel appended a second copy (7 + 7 scenes, 1:47).
+describe('talking-head recompose replaces the previous Reel', () => {
+  it('composing again on the composed model gives the same scenes and length, not twice', () => {
+    const first = composed();
+    const r2 = composeScenes(SPEC, { model: first.m, assets: ASSETS, tier: 'T1', footageAnalysis: ANALYSIS, sfxAssets: SFX });
+    if (!r2.ok) throw new Error(r2.problem);
+    expect(r2.risks.some((x) => x.code === 'replaced-timeline')).toBe(true);
+    const a = applyOperations(first.m, r2.ops, { assets: ASSETS, tier: 'T1', newId });
+    if (!a.ok) throw new Error(JSON.stringify(a.issues.slice(0, 5)));
+    const m2 = a.value.model;
+    expect(m2.tracks.video.length).toBe(first.m.tracks.video.length);
+    expect(m2.tracks.audio.length).toBe(first.m.tracks.audio.length);
+    expect(m2.tracks.overlay.length).toBe(first.m.tracks.overlay.length);
+    expect(m2.tracks.text.length).toBe(first.m.tracks.text.length);
+    expect(m2.tracks.caption.pages.length).toBe(first.m.tracks.caption.pages.length);
+    expect(r2.totalMs).toBe(first.r.totalMs);
+  });
+});
+
+// Reels 59 QA: the closing was spoken "Bagaimana menurut kalian?", the analysis heard "Gimana menurut pendapat kalian?".
+describe('captions.corrections', () => {
+  it('replaces a run of caption words by the spoken words over the same span, case / punctuation ignored', () => {
+    const w = (text: string, fromMs: number, toMs: number) => ({ text, fromMs, toMs });
+    const words = [w('Gimana', 0, 300), w('menurut', 300, 600), w('pendapat', 600, 900), w('kalian?', 900, 1200), w('Tulis', 1300, 1500)];
+    const out = correctCaptionWords(words, [{ find: 'gimana menurut pendapat kalian', replace: 'Bagaimana menurut kalian?' }]);
+    expect(out.map((x) => x.text)).toEqual(['Bagaimana', 'menurut', 'kalian?', 'Tulis']);
+    expect(out[0]!.fromMs).toBe(0); expect(out[2]!.toMs).toBe(1200); expect(out[3]!.fromMs).toBe(1300);
+    expect(correctCaptionWords(words, [{ find: 'tidak ada', replace: 'x' }])).toEqual(words);
+  });
+});
+
+describe('QA 2026-11-28 (Reels 58): talk scenes framed on the face, duration fitted to the limit', () => {
+  it('talkFraming centres the face at (0.5, faceY) at the middle of the punch-in and never uncovers an edge', () => {
+    const z = { from: 1.12, to: 1.2 }, t = talkFraming({ x: 0.44, y: 0.4 }, z);
+    expect(t.scale).toBe(REELS.talkFrame.scale);
+    const mid = REELS.talkFrame.scale * 1.16, lim = (REELS.talkFrame.scale * 1.12 - 1) / 2;
+    expect(Math.abs(t.x)).toBeLessThanOrEqual(lim + 1e-9); expect(Math.abs(t.y)).toBeLessThanOrEqual(lim + 1e-9);
+    expect(0.5 + t.x + (0.44 - 0.5) * mid).toBeCloseTo(0.5, 2);                              // face x lands in the middle
+    expect(0.5 + t.y + (0.4 - 0.5) * mid).toBeCloseTo(REELS.talkFrame.faceY, 2);              // face y in the middle
+    expect(talkFraming({ x: 0.5, y: 0.4 }, { from: 1, to: 1 })).toMatchObject({ x: 0 });
+  });
+  it('every talk clip carries the framing transform (talkingHead.face, a scene face wins)', () => {
+    const spec = structuredClone(SPEC) as VideoSpecT;
+    spec.talkingHead = { ...spec.talkingHead!, face: { x: 0.45, y: 0.3 } };
+    const firstTalk = spec.scenes.find((s) => s.role === 'talk')!; (firstTalk as { face?: { x: number; y: number } }).face = { x: 0.55, y: 0.28 };
+    const { m } = composed(spec);
+    const talks = m.tracks.video.filter((c) => c.assetId === 'MASTER');
+    expect(talks.every((c) => c.transform && c.transform.scale === REELS.talkFrame.scale)).toBe(true);
+    expect(talks[0]!.transform!.x).toBeLessThan(0);                                            // face right of centre → picture moves left
+    expect(talks[1]!.transform!.x).toBeGreaterThan(0);                                         // talkingHead.face left of centre
+    expect(talks.every((c) => c.transform!.y > 0)).toBe(true);                                 // a high face → picture moves down
+  });
+  it('over maxDurationMs the cuts lose their lead-in / tail room (150 / 250 ms kept), then cards and the poster shrink', () => {
+    const spec = structuredClone(SPEC) as VideoSpecT;
+    const free = composed(spec).r.totalMs;
+    spec.maxDurationMs = free - 2000;
+    const { r, m } = composed(spec);
+    expect(r.totalMs).toBeLessThan(free);
+    expect(r.risks.some((x) => x.code === 'fit-duration')).toBe(true);
+    const voice = m.tracks.audio.filter((a) => a.role === 'voice')[0]!;
+    expect(voice.trimBeforeMs).toBe(Math.max(CUTS[0]!.startMs, CUTS[0]!.words[0]!.fromMs - REELS.fit.leadMs));   // the 120 ms fixture pad is under 150: kept
+    const last = CUTS[0]!.words[CUTS[0]!.words.length - 1]!;
+    expect(voice.trimBeforeMs! + voice.durationMs).toBeLessThanOrEqual(Math.min(CUTS[0]!.endMs, last.toMs + REELS.fit.tailMs) + 1);
+    const posterIdx = r.scenes.findIndex((s) => s.role === 'poster');
+    expect(r.scenes[posterIdx]!.durationMs).toBeLessThanOrEqual(REELS.posterMs);
+    expect(deriveTiming(m).durationMs).toBe(r.totalMs);
+  });
+  it('under the limit nothing is trimmed', () => {
+    const spec = structuredClone(SPEC) as VideoSpecT; spec.maxDurationMs = 600_000;
+    const { r } = composed(spec);
+    expect(r.risks.some((x) => x.code === 'fit-duration')).toBe(false);
+  });
+});
+describe('QA 2026-11-28 (Reels 58): the round bubble never shows an empty band', () => {
+  it('bubbleFocus clamps zoom >= 1.4 and the point inside the covered range of a 9:16 source', () => {
+    expect(bubbleFocus({ x: 0.47, y: 0.31, zoom: 0.8 }, { width: 1080, height: 1920 })).toEqual({ x: 0.47, y: 0.31, zoom: 1.4 });   // zoom 0.8 → 1.4 (a smaller picture left the top empty)
+    expect(bubbleFocus({ x: 0.44, y: 0.34, zoom: 1.6 }, { width: 1080, height: 1920 })).toEqual({ x: 0.44, y: 0.34, zoom: 1.6 });  // already inside
+    expect(bubbleFocus({ x: 0.1, y: 0.05, zoom: 1.6 }).x).toBeCloseTo(0.3125, 4);
+  });
+});
+describe('QA 2026-11-28 (Versi B pink): text on a bright background turns dark, the grid carries a glow', () => {
+  it('relLuminance; a bright style.background gives near-black headings and a colourB glow on designed scenes', () => {
+    expect(relLuminance('#000000')).toBe(0); expect(relLuminance('#FFFFFF')).toBeCloseTo(1, 5); expect(relLuminance('#FF4FA3')).toBeGreaterThan(0.179);
+    const spec = structuredClone(SPEC) as VideoSpecT; spec.style = { ...(spec.style ?? {}), background: '#FF4FA3' };
+    const { r } = composed(spec);
+    const heads = r.ops.filter((o) => o.op === 'op:text.add').map((o) => String(args(o).styleOverrides?.colour ?? '').toUpperCase());
+    expect(heads).toContain('#121212');
+    const scene = r.ops.find((o) => o.op === 'op:scene.add' && args(o).background === 'preset:background.grid')!;
+    expect(args(scene).backgroundParams).toMatchObject({ colourA: '#FF4FA3', colourB: expect.any(String) });
+  });
+});
+describe('QA 2026-11-28: the measured face of a cut wins over typed positions', () => {
+  it('talk framing and the explain bubble use cut.face from the footage analysis', () => {
+    const cuts = CUTS.map((c) => ({ ...c, face: { x: 0.43, y: 0.36 } }));
+    const spec = structuredClone(SPEC) as VideoSpecT; spec.talkingHead = { ...spec.talkingHead!, face: { x: 0.6, y: 0.2 } };
+    const { m } = composed(spec, { analysis: { ...ANALYSIS, cuts } });
+    const talk = m.tracks.video.find((c) => c.assetId === 'MASTER')!;
+    expect(talk.transform).toEqual(talkFraming({ x: 0.43, y: 0.36 }, { from: talk.zoom!.from, to: talk.zoom!.to }));
+    const bubble = m.tracks.overlay.find((o) => o.kind === 'video') as { focus?: { x: number; y: number } } | undefined;
+    expect(bubble?.focus).toMatchObject({ x: 0.43, y: 0.36 });
   });
 });

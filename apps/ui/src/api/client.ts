@@ -8,7 +8,7 @@ import type {
   ChatDocumentDto, ConversationDto, DesignPickInput, DiskUsageDto, ElementDiff, ExecutionResult, GeneratorCardDto, GeneratorJobDto, GeneratorKind, HardwareProfileDto, HardwareTickDto, HealthDto, Id,
   IntentCreateResponse, IntentQueueDto, LicenseDto, MediaGrantDto, MediaVariant, MessageDto, ModelRegistrySource, ModelStateDto, OpenProjectResponse, OutputDto, Page, PlanDto,
   ProbeResultDto, ProjectCreateInput, ProjectDto, ProjectSettingsExtras, ProjectUiState, ProviderKind, ProviderKindInfo, RecentCodeDto, RecoverySummaryDto, RenderCreateInput, RenderEstimate, RenderJobDto, SettingsDto, VersionDto, VoiceListDto, MusicTrackDto, TranscriptCueDto,
-  CoverInput, FootageAnalysisDto, PrepInput, Rotation, ImageSource, ResearchKeysDto,
+  CoverInput, FootageAnalysisDto, PrepInput, Rotation, ImageSource, ResearchKeysDto, McpStatusDto,
 } from './types.js';
 
 export interface Bootstrap { baseUrl: string; token: string }
@@ -291,6 +291,9 @@ export class ApiClient {
   getResearchKeys(): Promise<ResearchKeysDto> { return this.get('/research-keys'); }
   setPexelsKey(key: string): Promise<{ provider: 'pexels'; secretHint: string; status: 'valid' }> { return this.put('/research-keys/pexels', { key }); }
   deletePexelsKey(): Promise<void> { return this.del('/research-keys/pexels'); }
+  // ADR-044 Hubungkan Claude (MCP): state for the panel; a new token disconnects the old clients
+  getMcpStatus(): Promise<McpStatusDto> { return this.get('/mcp/status'); }
+  rotateMcpToken(): Promise<{ ok: true }> { return this.post('/mcp/token/rotate'); }
   clearConversation(id: Id, agent: AgentKind): Promise<void> { return this.del(`/projects/${id}/conversations/${agent}`); } // R-083
   getAgentRun(runId: Id): Promise<AgentRunDto> { return this.get(`/agent-runs/${runId}`); }                                // R-084
   cancelAgentRun(runId: Id): Promise<AgentRunDto> { return this.post(`/agent-runs/${runId}/cancel`); }                     // R-085

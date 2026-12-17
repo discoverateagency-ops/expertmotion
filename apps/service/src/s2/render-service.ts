@@ -102,6 +102,9 @@ interface Prepared {
   defaultFileName: string; privateMode: boolean; queue: { active: string | null; queued: number };
 }
 
+/** Longest wait of a render for the plan's music / voice / captions jobs to land on the timeline (Reels 59 QA). */
+export const RENDER_INSERT_WAIT_MS = 300_000;
+
 export class RenderService {
   private readonly queue = new SerialQueue();
   private readonly inputs = new Map<string, { prep: Prepared; input: RenderInput; outFile: string }>();
@@ -207,6 +210,17 @@ export class RenderService {
     return chosen ? path.resolve(chosen) : defaultOutputFolder(this.ctx, input.projectId);
   }
 
+  /** Generator jobs that put their result on the timeline (music bed, voice, captions) and are still queued / running for a project. */
+  pendingInserts(projectId: string): number {
+    const r = this.ctx.db.prepare("SELECT COUNT(*) n FROM generator_jobs WHERE project_id = ? AND kind IN ('music','voice','captions') AND status IN ('queued','running')").get(projectId) as { n: number };
+    return r.n;
+  }
+  /** Waits (polling) until no inserting generator job of the project is queued / running, at most `RENDER_INSERT_WAIT_MS`. */
+  async waitForInserts(projectId: string, maxMs = RENDER_INSERT_WAIT_MS, stepMs = 500): Promise<void> {
+    const until = Date.now() + maxMs;
+    while (this.pendingInserts(projectId) > 0 && Date.now() < until) await new Promise((r) => setTimeout(r, stepMs));
+  }
+
   /** R-111. Returns the job DTO (+ notices) and whether it was an idempotent repeat. */
   async create(input: RenderInput, idempotencyKey?: string): Promise<{ job: Record<string, unknown>; notices: string[]; repeat: boolean }> {
     const ctx = this.ctx;
@@ -218,6 +232,9 @@ export class RenderService {
     }
     this.starts = this.starts.filter((t) => now - t < 60_000);
     if (this.starts.length >= (this.opts.maxStartsPerMinute ?? 5)) throw em('EM-9005', 'Too many exports started. Try again in a minute.', { status: 429 });
+    // Reels 59 QA: "Pratinjau" executed the plan and rendered at once; the plan's music job (download + insert the CC0 bed) was still
+    // running, so the video had no music. A render waits for the project's inserting generator jobs before it pins the version.
+    await this.waitForInserts(input.projectId);
     const prep = await this.prepare(input);
     const failed = prep.checks.find((c) => !c.ok);
     if (failed) throw em(failed.code as EmCode, `Export preflight failed (${failed.check}).`, { status: failed.code === 'EM-3001' || failed.code === 'EM-3003' ? 503 : failed.code === 'EM-8302' ? 403 : 422, ...(failed.details ? { details: failed.details } : {}) });

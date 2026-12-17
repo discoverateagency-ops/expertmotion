@@ -69,10 +69,10 @@ describe('providers module', () => {
     expect((await s.api(`/providers/connections/${e.error.details.connectionId}`, { method: 'DELETE' })).status).toBe(204);
   });
 
-  it('OpenRouter, OpenAI, Anthropic and Gemini are enabled; custom stays P2 (PRD-032 pulled forward)', async () => {
+  it('OpenRouter, OpenAI, Anthropic, Gemini and Meta are enabled; custom stays P2 (PRD-032 pulled forward)', async () => {
     const r = await s.api('/providers/kinds');
     const items = (await body<{ items: { provider: string; enabled: boolean }[] }>(r)).items;
-    expect(Object.fromEntries(items.map((i) => [i.provider, i.enabled]))).toEqual({ openrouter: true, openai: true, anthropic: true, google: true, custom: false });
+    expect(Object.fromEntries(items.map((i) => [i.provider, i.enabled]))).toEqual({ openrouter: true, openai: true, anthropic: true, google: true, meta: true, custom: false });
   });
 
   it('PATCH with a new secret resets status; custom providers are EM-9004', async () => {

@@ -39,6 +39,9 @@ export const PROVIDER_INFO: Record<Exclude<ProviderKindT, 'custom'>, { priority:
   openai: { priority: 'P1', termsUrl: 'https://openai.com/policies/terms-of-use', keyPattern: '^sk-[A-Za-z0-9_-]{20,}$', keyExample: 'sk-…' },
   anthropic: { priority: 'P1', termsUrl: 'https://www.anthropic.com/legal/commercial-terms', keyPattern: '^sk-ant-[A-Za-z0-9_-]{20,}$', keyExample: 'sk-ant-…' },
   google: { priority: 'P1', termsUrl: 'https://ai.google.dev/gemini-api/terms', keyPattern: '^AIza[0-9A-Za-z_-]{30,}$', keyExample: 'AIza…' },
+  // Meta Model API (Muse models; dev.meta.ai/docs/authentication): keys are `LLM_<numeric id>_<secret>`. dev.meta.ai links its
+  // "Terms of Service" to Meta's policies centre (no API-specific terms page exists, checked 2026-11-26).
+  meta: { priority: 'P1', termsUrl: 'https://www.facebook.com/policies_center/', keyPattern: '^LLM_[0-9]+_[A-Za-z0-9_-]{8,}$', keyExample: 'LLM_123…_…' },
 };
 export const ALL_PROVIDERS = Object.keys(PROVIDER_INFO) as Array<Exclude<ProviderKindT, 'custom'>>;
 export interface ProvidersOptions {
@@ -47,7 +50,7 @@ export interface ProvidersOptions {
   enabledProviders?: readonly ProviderKindT[];
 }
 export const P0_PROVIDERS: readonly ProviderKindT[] = ['openrouter'];
-export const DEFAULT_PROVIDERS: readonly ProviderKindT[] = ['openrouter', 'openai', 'anthropic', 'google'];
+export const DEFAULT_PROVIDERS: readonly ProviderKindT[] = ['openrouter', 'openai', 'anthropic', 'google', 'meta'];
 function requireEnabled(enabled: readonly ProviderKindT[], p: ProviderKindT): void {
   if (p === 'custom') throw new EmError('EM-9004', '"Custom provider connections" is not available in this version of Expertmotion yet.', { status: 422, details: { feature: 'provider.custom', plannedPriority: 'P2' } });
   if (!enabled.includes(p)) throw new EmError('EM-9004', `"${p} connections" is not available in this version of Expertmotion yet.`, { status: 422, details: { feature: `provider.${p}`, plannedPriority: PROVIDER_INFO[p].priority } });

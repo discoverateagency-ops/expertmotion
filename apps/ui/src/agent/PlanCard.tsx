@@ -185,7 +185,7 @@ export function PlanCard({ plan }: { plan: PlanDto }) {
       className={cx('flex w-full min-w-0 max-w-full flex-col gap-2 rounded-[8px] border bg-em-panel p-2.5', h.border)}>
       <div className="flex items-center gap-1.5 text-[12px]">
         <span data-el={status === 'executing' ? 'agent.chat.progress' : undefined} data-phase={status === 'executing' ? 'executing' : undefined} role={status === 'executing' ? 'status' : undefined} className={cx('flex items-center gap-1 font-semibold', h.tone)}>{h.icon}{h.text}</span>
-        <span className="text-em-muted">· {plan.origin === 'compile' ? t('ui.agent.plan.origin.compile') : t('ui.agent.plan.origin.agent')} ·</span>
+        <span className="text-em-muted">· {plan.origin === 'compile' ? t('ui.agent.plan.origin.compile') : plan.origin === 'external' ? <span data-el="agent.plan.origin.external">{t('ui.agent.plan.origin.external', { client: plan.client ?? 'Claude' })}</span> : t('ui.agent.plan.origin.agent')} ·</span>
         <span data-el={stale ? 'agent.editor.plancard.baseversion.stale' : 'agent.editor.plancard.baseversion'} className={cx('t-mono', stale ? 'text-em-warn' : 'text-em-muted')} title={t('ui.agent.plan.basedon', { version: base })}>{t('ui.agent.plan.basedon', { version: base })}</span>
         <span className="flex-1" />
         <button type="button" aria-label={t('ui.agent.plan.history')} title={t('ui.agent.plan.history')} onClick={() => actions.setScreen({ kind: 'history' })} className="text-em-muted hover:text-em-text"><History size={14} /></button>

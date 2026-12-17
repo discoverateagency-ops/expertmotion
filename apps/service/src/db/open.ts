@@ -43,7 +43,16 @@ export function migrate(db: DB, file?: string, list: readonly Migration[] = MIGR
   const applied: number[] = [];
   for (const m of pending) {
     try {
-      db.transaction(() => { db.exec(m.sql); db.prepare('INSERT INTO schema_migrations VALUES (?,?,?)').run(m.version, m.name, new Date().toISOString()); })();
+      // PRAGMA foreign_keys is a no-op inside a transaction, so it is switched around it (and always switched back on).
+      const fkOff = m.foreignKeysOff === true;
+      if (fkOff) db.pragma('foreign_keys = OFF');
+      try {
+        db.transaction(() => {
+          db.exec(m.sql);
+          if (fkOff) { const bad = db.pragma('foreign_key_check') as unknown[]; if (bad.length) throw new Error(`foreign_key_check: ${bad.length} broken reference(s)`); }
+          db.prepare('INSERT INTO schema_migrations VALUES (?,?,?)').run(m.version, m.name, new Date().toISOString());
+        })();
+      } finally { if (fkOff) db.pragma('foreign_keys = ON'); }
       applied.push(m.version);
     } catch (e) { throw new EmError('EM-6003', `Database update ${m.version} failed.`, { cause: e }); }
   }

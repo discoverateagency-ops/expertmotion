@@ -6,7 +6,7 @@ import type { ServiceContext } from '../context.js';
 export const Id = z.string().regex(ULID_RE, 'expected an id');
 export const Agent = z.enum(['brainstorm', 'editor']);
 export type AgentT = z.infer<typeof Agent>;
-export const ProviderKind = z.enum(['openrouter', 'openai', 'anthropic', 'google', 'custom']);
+export const ProviderKind = z.enum(['openrouter', 'openai', 'anthropic', 'google', 'meta', 'custom']);
 export type ProviderKindT = z.infer<typeof ProviderKind>;
 
 /** Capability Table row (FR-114): capability facts are tri-state, `null` = the provider did not report it (shown as unknown, never guessed). */

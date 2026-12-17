@@ -26,7 +26,7 @@ Every requirement, test step, tour step and interaction spec refers to UI elemen
 
 ```
 ┌───────────────────────────────────────────────────────────────────────────────────────────────┐
-│ hdr.logo  hdr.menu.file hdr.menu.home hdr.menu.design hdr.menu.tools hdr.menu.help            │
+│ hdr.menu.file hdr.menu.home hdr.menu.design hdr.menu.tools hdr.menu.help            │
 │                         hdr.title  [Untitled ✎]                                               │
 │   hdr.action.hardware  hdr.action.save  hdr.action.backup  hdr.action.restore                 │
 │   hdr.action.models  hdr.action.license  hdr.action.export  (native window frame buttons)    │
@@ -63,7 +63,6 @@ Every requirement, test step, tour step and interaction spec refers to UI elemen
 
 | Element ID | Mockup element | Behaviour summary |
 |---|---|---|
-| `hdr.logo` | "Remason Editor" wordmark (replace) | Expertmotion wordmark. Click → About. |
 | `hdr.menu.file` | File | Opens the File menu (`hdr.menu.file.*` items below). |
 | `hdr.menu.file.new` | New Video | "New Project" (Ctrl+N): creates a Project with the default settings at once and opens it (FR-009; the unsaved prompt `scr.unsaved` comes first when the open Project has unsaved changes). Changed 2026-10-26 (QA #5): it no longer opens the dialog. |
 | `hdr.menu.file.newcustom` | (added 2026-10-26) | "New Project with Settings…": the New Project dialog (`scr.project.new`) with name, fps, ratio, resolution, duration policy and output folder. |
@@ -149,6 +148,7 @@ Every requirement, test step, tour step and interaction spec refers to UI elemen
 | `stage.player.menu` | hamburger (≡) | Player menu: safe-area overlay, draft/full quality, loop, mute. |
 | `stage.player.state.loading` / `.error` | (states) | Loading spinner / error card with recovery action. |
 | `stage.player.canvas.layer` | (added 2026-10-26, ADR-028) | Transparent layer over the Player surface that holds the canvas handles; it only takes pointer events on the box, so clicks elsewhere still play / pause. |
+| `stage.player.canvas.pick` | (added 2026-11-28, QA Reels 58) | The Player picture as a click target: a click selects the element under the pointer at the playhead (texts, overlays front to back, then the clip; a second click on the same spot cycles to the one underneath), an empty spot clears the selection or plays / pauses, a click while playing pauses. Texts get a move-only box; the face bubble moves and scales. |
 | `stage.player.canvas.box` | (added 2026-10-26, ADR-028) | Selection box of the selected clip, image or shape while it plays at the playhead (`data-kind`, `data-element-id`, `data-x` / `data-y` / `data-scale` / `data-rotation` = the shown transform, `data-gesture` while dragging): drag inside = move, double-click = reset (IX-27, FR-180). |
 | `stage.player.canvas.handle` | (added 2026-10-26, ADR-028) | Corner handles `data-handle="nw|ne|se|sw"` (scale; Shift keeps the centre) and the rotation handle `data-handle="rotate"` above the top edge (Shift snaps to 0 / 90 / 180 / 270). |
 | `stage.player.canvas.guide` | (added 2026-10-26, ADR-028) | Snap guide line while moving (`data-axis="x"` vertical / `"y"` horizontal, `data-at` in frame units): frame centre lines and frame edges; hidden while Alt is held. |
@@ -251,6 +251,7 @@ Every requirement, test step, tour step and interaction spec refers to UI elemen
 | `sys.toast` | Transient notifications with optional action (`.action`). |
 | `sys.toasts` | The toast stack: one top layer above modals, the onboarding screen and the tour; kept left of the Agent column so it never covers the Plan Card or the composer. Error toasts show their body line `sys.toast.body` and the code's next action (QA UX round 1). |
 | `sys.offline` | Local Service unreachable banner with retry. |
+| `sys.offline.auto` | "Mencoba lagi otomatis…" on the no-service page inside the Shell (reloads every 5 s). |
 | `sys.render.progress` | Persistent render progress chip in the header area. |
 | `sys.update` | Update available / downloaded / restart prompt. |
 | `sys.privatemode.banner` | Banner while Private Mode is on. |
@@ -623,7 +624,8 @@ The startup and crash ids (`sys.splash.*`, `sys.crash.*`, `sys.fatal.retry`) are
 |---|---|---|
 | `scr.channel` / `scr.channel.text` / `scr.channel.count` / `scr.channel.ratio` / `scr.channel.import` / `scr.channel.import.input` / `scr.channel.clear` / `scr.channel.save` | "Profil kanal" dialog | The channel's standing rules (≤ 6 000 characters, setting `channelProfile`, R-171), loaded into both agents; `scr.channel.ratio` shows the format the text implies (`data-ratio`); `scr.channel.import` reads a .md / .txt. Opened from `agent.chat.menu.profile`, `hdr.menu.help.channel` and `agent.chat.attach.profile`. |
 | `hdr.menu.help.channel` | Help ▸ "Profil kanal" | Opens `scr.channel`. |
-| `agent.chat.menu` / `agent.chat.menu.profile` / `agent.chat.menu.prep` | "⋮" in the chat header | Chat menu: Profil kanal, Siapkan rekaman (disabled with its reason without a video + audio pair). |
+| `agent.chat.menu` / `agent.chat.menu.profile` / `agent.chat.menu.prep` / `agent.chat.menu.clear` / `agent.chat.menu.clear.confirm` | "⋮" in the chat header | Chat menu: Profil kanal, Siapkan rekaman (disabled with its reason without a video + audio pair), Mulai obrolan baru (R-083; asks once, `…clear.confirm`, then empties this agent's conversation; disabled while it is empty). |
+| `agent.chat.prep.warning` | Prep card | One analysis warning under the cut table, in the UI language (`prep-warnings.ts`). |
 | `agent.chat.attach.profile` | "Jadikan profil kanal" on an attached .md / .txt chip | Opens `scr.channel` with the file's text as the draft (shown when the Editor read the file itself). |
 | `agent.chat.composer.time` | "0:23" chip in the Editor composer | A time typed in the message ("perbaiki di 0:23"; `data-ms`) is sent as `playheadMs` with the message and the Player jumps there. |
 | `agent.chat.prd.approve` | "PRD siap · Setujui & kirim ke Editor" | On a Diskusi answer that ends with "PRD siap": the same hand-off as `agent.chat.sendtoeditor` (R-083b). |
@@ -649,6 +651,14 @@ The startup and crash ids (`sys.splash.*`, `sys.crash.*`, `sys.fatal.retry`) are
 | `agent.chat.message.images.owner` | "Hak cipta pemilik — pakai untuk kutipan/komentar, cantumkan sumber." | Notice under a block that contains page pictures (FR-304, FR-307); `role=note`. |
 | `scr.providers.research` | "Riset internet" section of the AI providers screen | The research switch mirror (`scr.providers.research.toggle`, same setting as `agent.chat.research`) and the Pexels key (FR-301). |
 | `scr.providers.research.pexels` / `.key` / `.save` / `.remove` / `.status` / `.error` / `.link` | "Kunci API Pexels (opsional)" | `data-connected` true / false on the group; the key input (password), Save (R-089b), remove (R-089c), the status line ("Pexels terhubung (…abcd)" or the note with the pexels.com/api link), the EM-4410 line (`data-code`) after a refused key. |
+| `scr.providers.mcp` | "Hubungkan Claude (MCP)" section of the AI providers screen | ADR-044: `data-enabled` true / false; intro line, the switches, the last client, the config snippets, the token button. Its own `SectionBoundary` (`data-section="mcp"`). |
+| `scr.providers.mcp.toggle` | "Izinkan Claude terhubung ke Expertmotion" | ADR-044: setting `mcpEnabled` (default off; disabled with a note while Private Mode is on). On = the Service writes `<dataDir>/mcp-connection.json` for the bridge `resources\mcp\expertmotion-mcp.ps1`. |
+| `scr.providers.mcp.apply` | "Izinkan Claude menerapkan & mengekspor langsung (bisa di-Undo)" | ADR-044: setting `mcpAllowApply` (default off). Off = `apply_plan` / `undo` / `export_video` are refused and the Creator presses Terapkan on the Plan Card. |
+| `scr.providers.mcp.client` | "Terakhir terhubung: Claude · <time>" / "Belum ada yang terhubung." | ADR-044: from GET /mcp/status (the last `initialize` / tool call). |
+| `scr.providers.mcp.snippet.desktop` / `scr.providers.mcp.copy.desktop` | Claude Desktop config block + "Salin" | ADR-044: `{"mcpServers":{"expertmotion":{"command":"powershell.exe","args":["-NoProfile","-ExecutionPolicy","Bypass","-File","<ps1>"]}}}` with this install's bridge path (GET /mcp/status `bridgePath`). |
+| `scr.providers.mcp.snippet.code` / `scr.providers.mcp.copy.code` | Claude Code command + "Salin" | ADR-044: `claude mcp add expertmotion -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File "<ps1>"`. |
+| `scr.providers.mcp.rotate` | "Putuskan semua & buat token baru" | ADR-044: POST /mcp/token/rotate; connected clients get 401 until the bridge re-reads the connection file. |
+| `agent.plan.origin.external` | "Usulan dari Claude · belum diterapkan" on the Plan Card | ADR-044: a plan submitted over MCP (`origin: external`, `client`); Terapkan works as for Editor Agent plans. |
 
 ## Retired ids
 

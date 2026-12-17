@@ -8,7 +8,7 @@ vi.mock('@remotion/player', () => import('./player-mock.js'));
 import { act, cleanup, fireEvent, waitFor } from '@testing-library/react';
 import { applyOperations, createEmptyModel, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
 import { renderEditor, el } from './setup-dom.js';
-import { alignXf, boxOf, canvasItemOf, fitXf, IDENTITY, moveXf, rotateXf, scaleXf, transformEditOf, withLiveTransform, type CanvasItem } from '../src/stage/canvas-transform.js';
+import { alignXf, boxOf, canvasItemOf, containsPoint, fitXf, hitTest, IDENTITY, moveXf, rotateXf, scaleXf, transformEditOf, withLiveTransform, type CanvasItem } from '../src/stage/canvas-transform.js';
 import { splitTargets } from '../src/stage/split.js';
 import { playerBus } from '../src/stage/playerBus.js';
 import type { Runtime } from '../src/state/runtime.js';
@@ -37,7 +37,10 @@ describe('canvas geometry (pure)', () => {
     expect(canvasItemOf(contain, { kind: 'clip', id: m.tracks.video[0]!.id }, dims)!.baseW).toBe(1080);
     const img = canvasItemOf(m, { kind: 'image', id: m.tracks.overlay[0]!.id }, dims)!;
     expect([img.baseW, img.baseH, img.scaleMin, img.scaleMax]).toEqual([400, 200, 0.05, 20]);
-    expect(canvasItemOf(m, { kind: 'text', id: m.tracks.text[0]!.id }, dims)).toBeNull();
+    // QA 2026-11-28: a text is a move-only canvas item boxed by its painted geometry
+    const tx = canvasItemOf(m, { kind: 'text', id: m.tracks.text[0]!.id }, dims)!;
+    expect([tx.kind, tx.moveOnly, tx.scaleMin, tx.scaleMax]).toEqual(['text', true, 1, 1]);
+    expect(tx.baseW).toBeGreaterThan(20); expect(tx.baseH).toBeGreaterThan(20);
   });
   it('move: frame-fraction offsets; snaps the centre to the frame centre and the box edges to the frame edges; Alt off', () => {
     const m = model(); const img = canvasItemOf(m, { kind: 'image', id: m.tracks.overlay[0]!.id }, dims)!;
@@ -220,4 +223,23 @@ describe('canvas handles and split in the Editor (mock Local Service)', () => {
     await act(async () => { await runtime.api.undo(pid); });
     await waitFor(async () => { if ((await base()) !== before) throw new Error('one undo does not restore both'); });
   }, 30_000);
+});
+
+describe('click-to-select on the Player (QA 2026-11-28, pure)', () => {
+  it('hitTest picks the front-most element under the point at the playhead, cycles with skip, falls back to the clip; empty → null', () => {
+    const m = model();
+    const img = canvasItemOf(m, { kind: 'image', id: m.tracks.overlay[0]!.id }, dims)!, c = boxOf(img, img.xf).c;
+    expect(hitTest(m, 1500, c, dims)).toEqual({ kind: 'image', id: m.tracks.overlay[0]!.id });          // the picture is in front of the clip
+    expect(hitTest(m, 1500, c, dims, [m.tracks.overlay[0]!.id])).toEqual({ kind: 'clip', id: m.tracks.video[0]!.id });   // second click: underneath
+    expect(hitTest(m, 5000, c, dims)).toEqual({ kind: 'clip', id: m.tracks.video[0]!.id });             // the picture is gone at 5 s
+    const tx = canvasItemOf(m, { kind: 'text', id: m.tracks.text[0]!.id }, dims)!;
+    expect(hitTest(m, 500, boxOf(tx, tx.xf).c, dims)).toEqual({ kind: 'text', id: m.tracks.text[0]!.id });
+    expect(containsPoint(img, img.xf, { x: -50, y: -50 })).toBe(false);
+  });
+  it('a text moves only: the pick carries x / y, the live model moves its position', () => {
+    const m = model(); const tx = canvasItemOf(m, { kind: 'text', id: m.tracks.text[0]!.id }, dims)!;
+    const moved = moveXf(tx, tx.xf, { x: 192, y: 0 }, false, 10).xf;
+    expect(transformEditOf(tx, moved)).toEqual({ kind: 'text', id: tx.id, x: Math.round((tx.xf.x + 0.1) * 10_000) / 10_000, y: tx.xf.y });
+    expect(withLiveTransform(m, tx, moved).tracks.text[0]!.position.x).toBeCloseTo(m.tracks.text[0]!.position.x + 192, 3);
+  });
 });

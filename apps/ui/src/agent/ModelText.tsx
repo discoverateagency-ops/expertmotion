@@ -1,7 +1,8 @@
 // Model text in the agent chats (QA 2026-10-25 #16): the reply is first unwrapped from any JSON wrapper (extractReplyText,
 // shared with the agents runner, so messages stored before the fix display cleanly too), then a safe markdown subset is
 // rendered as React nodes: **bold** / __bold__, *italic* / _italic_, `inline code`, line breaks, paragraphs, "- " / "* " /
-// "• " bullet lists, "1." / "1)" numbered lists, "#" headings as bold lines. No raw HTML, no links, no dangerouslySetInnerHTML:
+// "• " bullet lists, "1." / "1)" numbered lists, "#" headings as bold lines, pipe tables (Reels 59 QA: a PRD's fact-check and cut
+// tables were shown as raw "| a | b |" lines). No raw HTML, no links, no dangerouslySetInnerHTML:
 // every piece of model text ends up as a React text node, so markup in it is shown as text and never interpreted.
 import { Fragment, type ReactNode } from 'react';
 import { extractReplyText } from '@expertmotion/shared';
@@ -13,18 +14,33 @@ export type MdBlock =
   | { kind: 'p'; lines: string[] }
   | { kind: 'h'; text: string }
   | { kind: 'ul'; items: string[] }
-  | { kind: 'ol'; start: number; items: string[] };
+  | { kind: 'ol'; start: number; items: string[] }
+  | { kind: 'table'; head: string[]; rows: string[][] };
 
 const BULLET = /^\s{0,6}[-*+•]\s+(.*)$/;
 const NUMBERED = /^\s{0,6}(\d{1,3})[.)]\s+(.*)$/;
 const HEADING = /^\s{0,3}#{1,6}\s+(.*?)\s*#*\s*$/;
+const TABLE_ROW = /^\s*\|.*\|\s*$/;
+const TABLE_SEP = /^\s*\|?\s*:?-{2,}:?\s*(\|\s*:?-{2,}:?\s*)*\|?\s*$/;
+/** The cells of a pipe-table row ("| a | b |" → ["a", "b"]). */
+export const tableCells = (line: string): string[] => line.trim().replace(/^\|/, '').replace(/\|$/, '').split('|').map((c) => c.trim());
 
 /** Splits text into blocks (pure; exported for tests). */
 export function markdownBlocks(text: string): MdBlock[] {
   const out: MdBlock[] = [];
   const last = () => out[out.length - 1];
-  for (const line of text.replace(/\r\n?/g, '\n').split('\n')) {
+  const lines = text.replace(/\r\n?/g, '\n').split('\n');
+  for (let i = 0; i < lines.length; i++) {
+    const line = lines[i]!;
     if (!line.trim()) { out.push({ kind: 'p', lines: [] }); continue; }                 // blank line ends the block
+    // a pipe table: header row, separator row, then body rows (each starting and ending with "|")
+    if (TABLE_ROW.test(line) && TABLE_SEP.test(lines[i + 1] ?? '')) {
+      const head = tableCells(line); const rows: string[][] = [];
+      let j = i + 2;
+      for (; j < lines.length && TABLE_ROW.test(lines[j]!); j++) rows.push(tableCells(lines[j]!));
+      out.push({ kind: 'table', head, rows });
+      i = j - 1; continue;
+    }
     const b = BULLET.exec(line), n = NUMBERED.exec(line), h = HEADING.exec(line);
     const l = last();
     if (b && !/^\s*\*\*/.test(line)) { if (l?.kind === 'ul') l.items.push(b[1]!); else out.push({ kind: 'ul', items: [b[1]!] }); continue; }
@@ -70,6 +86,14 @@ export function ModelText({ text, inline = false, raw = false, el }: { text: str
         switch (b.kind) {
           case 'h': return <p key={key} className="font-semibold">{inlineNodes(b.text, key)}</p>;
           case 'ul': return <ul key={key} className="list-disc space-y-0.5 pl-4">{b.items.map((it, j) => <li key={j}>{inlineNodes(it, `${key}.${j}`)}</li>)}</ul>;
+          case 'table': return (
+            <div key={key} data-md-table="" className="max-w-full overflow-x-auto rounded-[6px] border border-em-line">
+              <table className="w-full border-collapse text-[12px]">
+                <thead><tr className="bg-em-panel-2 text-left">{b.head.map((c, j) => <th key={j} className="border-b border-em-line px-2 py-1 font-semibold">{inlineNodes(c, `${key}.h${j}`)}</th>)}</tr></thead>
+                <tbody>{b.rows.map((r, ri) => <tr key={ri} className="border-t border-em-line/60 align-top">{b.head.map((_, j) => <td key={j} className="px-2 py-1">{inlineNodes(r[j] ?? '', `${key}.${ri}.${j}`)}</td>)}</tr>)}</tbody>
+              </table>
+            </div>
+          );
           case 'ol': return <ol key={key} start={b.start} className="list-decimal space-y-0.5 pl-5">{b.items.map((it, j) => <li key={j}>{inlineNodes(it, `${key}.${j}`)}</li>)}</ol>;
           default: return <p key={key}>{b.lines.map((l, j) => <Fragment key={j}>{j > 0 && <br />}{inlineNodes(l, `${key}.${j}`)}</Fragment>)}</p>;
         }

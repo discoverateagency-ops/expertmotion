@@ -105,7 +105,7 @@ export function mapProviderError(e: unknown): EmError {
   const body = /provider HTTP \d+: ([\s\S]*)$/.exec(msg)?.[1] ?? (typeof err?.responseBody === 'string' ? err.responseBody.slice(0, 2000) : '');
   let reason = '';
   if (body) { try { const j = JSON.parse(body) as { error?: { message?: unknown; type?: unknown } | string; message?: unknown }; reason = String((typeof j.error === 'object' ? j.error?.message ?? j.error?.type : j.error) ?? j.message ?? ''); } catch { reason = body; } }
-  reason = reason.replace(/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/g, '$1…').replace(/(AIza[A-Za-z0-9_-]{4})[A-Za-z0-9_-]+/g, '$1…').slice(0, 300);
+  reason = reason.replace(/(sk-[A-Za-z0-9_-]{6})[A-Za-z0-9_-]+/g, '$1…').replace(/(AIza[A-Za-z0-9_-]{4})[A-Za-z0-9_-]+/g, '$1…').replace(/(LLM_\d+_[A-Za-z0-9]{4})[A-Za-z0-9_-]+/g, '$1…').slice(0, 300);
   const status = typeof err?.statusCode === 'number' ? err.statusCode : undefined;
   // QA P1 2026-10-29: Gemini answers a wrong / expired key with 400 INVALID_ARGUMENT "API key not valid" (API_KEY_INVALID).
   if (status === 400 && (KEY_INVALID_400.test(reason) || /API_KEY_INVALID/.test(body))) return new EmError('EM-4002', 'The AI provider rejected the key.', { cause: e, details: { status, ...(reason ? { reason } : {}) } });
@@ -284,7 +284,7 @@ export function openRouterProvider(opts: { apiKey: string; model: string; fetch:
 }
 
 /** A scripted reply: text, or (native tool calling) text plus tool calls. */
-export type FakeReply = string | { text?: string; toolCalls?: ToolCall[]; citations?: WebSource[]; webQueries?: string[]; webNotice?: { code: string; reason: string } };
+export type FakeReply = string | { text?: string; finishReason?: string; toolCalls?: ToolCall[]; citations?: WebSource[]; webQueries?: string[]; webNotice?: { code: string; reason: string } };
 /** Scripted provider for tests and golden-scenario replay (GOLDEN_SCENARIOS §4b). `nativeTools` makes it a tools-capable provider. */
 export function fakeProvider(replies: Array<FakeReply | ((req: ChatRequest, attempt: number) => FakeReply) | Error>, model = 'fake/model', opts: { nativeTools?: boolean; nativeWebResearch?: boolean } = {}): ChatProvider & { calls: ChatRequest[] } {
   const calls: ChatRequest[] = [];
@@ -298,7 +298,7 @@ export function fakeProvider(replies: Array<FakeReply | ((req: ChatRequest, atte
     const web = typeof v === 'string' ? {} : { ...(v.citations ? { citations: v.citations } : {}), ...(v.webQueries ? { webQueries: v.webQueries } : {}), ...(v.webNotice ? { webNotice: v.webNotice } : {}) };
     if (typeof v !== 'string') for (const q of v.webQueries ?? []) req.onActivity?.({ type: 'web', kind: 'search', query: q });
     return { text, usage: { model, inputTokens: Math.ceil(JSON.stringify(req).length / 4), outputTokens: Math.ceil(text.length / 4), costUsd: 0, approximate: false },
-      ...(toolCalls?.length ? { toolCalls, providerRaw: [{ fake: true, text, toolCalls }] } : {}), ...web };
+      ...(toolCalls?.length ? { toolCalls, providerRaw: [{ fake: true, text, toolCalls }] } : {}), ...web, ...(typeof v !== 'string' && v.finishReason ? { finishReason: v.finishReason } : {}) };
   };
   // Streams the scripted reply in 8-character chunks so streaming consumers can be tested without a network.
   return { id: 'fake', model, calls, complete, ...(opts.nativeTools ? { nativeTools: true } : {}), ...(opts.nativeWebResearch ? { nativeWebResearch: true } : {}), async stream(req, onDelta) {

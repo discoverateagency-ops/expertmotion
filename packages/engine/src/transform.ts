@@ -62,6 +62,19 @@ export function clipZoomScale(zoom: ClipZoomT | undefined, frame: number, totalF
  * source size known the cover fit is reproduced exactly; without it the box aspect stands in for the source aspect.
  * The order `scale(z) translate(tx, ty)` (CSS applies the right-most first) moves the focus to the centre and zooms there.
  */
+/**
+ * QA 2026-11-28 (Reels 58: black band on top of the face bubble): focusTransform moved a <video> whose picture object-fit had
+ * ALREADY cropped to the box, so any shift uncovered the box. focusLayout lays the video out at its full cover size, places the
+ * focus point at the box centre (clamped so the picture always covers the box) and zooms about that centre.
+ * Returns null without the asset size (the caller keeps focusTransform's approximation).
+ */
+export function focusLayout(focus: OverlayVideoT['focus'], boxW: number, boxH: number, srcW?: number, srcH?: number): React.CSSProperties | null {
+  if (!focus || !srcW || !srcH || boxW <= 0 || boxH <= 0) return null;
+  const s = Math.max(boxW / srcW, boxH / srcH), w = srcW * s, h = srcH * s;
+  const left = Math.min(0, Math.max(boxW - w, boxW / 2 - focus.x * w)), top = Math.min(0, Math.max(boxH - h, boxH / 2 - focus.y * h));
+  const z = Math.max(1, focus.zoom);
+  return { position: 'absolute', left: n(left), top: n(top), width: n(w), height: n(h), maxWidth: 'none', ...(z !== 1 ? { transform: `scale(${n(z)})`, transformOrigin: `${n(boxW / 2 - left)}px ${n(boxH / 2 - top)}px` } : {}) };
+}
 export function focusTransform(focus: OverlayVideoT['focus'], boxW: number, boxH: number, srcW?: number, srcH?: number): string {
   if (!focus) return '';
   let px: number, py: number;

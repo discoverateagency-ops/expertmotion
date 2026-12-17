@@ -83,6 +83,7 @@ const config = {
     { from: 'resources/engine-manifest.json', to: 'engine-manifest.json' },
     { from: 'resources/integrity-manifest.json', to: 'integrity-manifest.json' },
     { from: 'resources/THIRD_PARTY_NOTICES.txt', to: 'THIRD_PARTY_NOTICES.txt' },
+    { from: 'mcp', to: 'mcp', filter: ['expertmotion-mcp.ps1'] },   // ADR-044: stdio bridge for Claude Desktop / Claude Code (resources\mcp\expertmotion-mcp.ps1)
   ],
 
   afterPack: require('./build/afterPack.cjs'),

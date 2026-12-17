@@ -24,7 +24,9 @@ export interface PrepGates { sync?: EmkitSync; floorDb: number; cutcheck: CutChe
   secondListen?: { modelKey: string; cuts: number; disagreements: number } }
 
 export interface Phrase { index: number; fromMs: number; toMs: number; durationMs: number }
-export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number }
+export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number;
+  /** a script word nobody heard in the take: its time is estimated between its neighbours, never heard (Reels 59 QA) */
+  unheard?: true }
 export interface VoicedRange { fromMs: number; toMs: number }
 
 export interface ScriptLine { index: number; text: string; source: 'script' | 'extra' }
@@ -54,6 +56,8 @@ export interface Cut {
   quietStartDb: number; quietEndDb: number;
   /** `coverage` of the chosen candidate; `low` = passed only the 60 % fallback; `weak` = best run ≥ 40 % inside the script-order window (check by ear). */
   coverage: number; confidence: 'ok' | 'low' | 'weak';
+  /** QA 2026-11-28: the measured face centre in this cut's master frames (fractions), when the prep found one. */
+  face?: { x: number; y: number }
 }
 export type DropReason = 'adlib' | 'false-start' | 'retake' | 'length' | 'unclean-end';
 export interface Dropped { startMs: number; endMs: number; text: string; reason: DropReason; lineIndex?: number }

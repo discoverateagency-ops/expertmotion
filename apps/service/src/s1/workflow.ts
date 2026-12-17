@@ -3,7 +3,7 @@
 // The LLM never mutates: every model change goes through CompositionStore.commit after deterministic validation (AI-001, AI-004).
 import {
   EditIntent, buildCompilePlan, buildRewriteEnvelope, chatIntent, compileIntents, createIntents, enqueue, lockedKeysFromQueue, pickFromIntent, planOps, remove, restore,
-  runEditorAgent, settingsPatchOf, validatePlan, type ChatImage, type PointedTarget, type RunProgress, type ToolModel, type EditorRunDiagnostics, type ChatUsage, type DesignPick, type EditIntentT, type EditPlanT,
+  runEditorAgent, settingsPatchOf, validatePlan, parseModelReply, correctionMessage, editorSystemPrompt, editorSystemTail, type RewriteEnvelope, type ChatImage, type PointedTarget, type RunProgress, type ToolModel, type EditorRunDiagnostics, type ChatUsage, type DesignPick, type EditIntentT, type EditPlanT,
 } from '@expertmotion/agents';
 import { validateParams } from '@expertmotion/catalogue';
 import { OPERATIONS, type CompositionModelT, type ElementRefT, type OperationT } from '@expertmotion/composition-model';
@@ -317,10 +317,12 @@ export class Workflow {
     if (!r) throw notFound('plan', planId);
     return r;
   }
+  /** ADR-044: the `origin` column keeps its CHECK ('compile' | 'editor-agent'); an external plan is stored as an agent plan and
+   *  plan_json carries `origin: 'external'` + `client` (planDto reads it from there). */
   private insertPlan(p: { plan: EditPlanT; baseVersionId: string; intentIds: string[]; message: string | null; agentRunId: string | null }): void {
     const now = this.ctx.now();
     this.ctx.db.prepare(`INSERT INTO edit_plans (id, project_id, base_version_id, origin, plan_json, status, agent_run_id, created_at, updated_at, intent_ids_json, message)
-      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(p.plan.id, p.plan.projectId, p.baseVersionId, p.plan.origin, JSON.stringify(p.plan), p.plan.status, p.agentRunId, now, now, JSON.stringify(p.intentIds), p.message);
+      VALUES (?,?,?,?,?,?,?,?,?,?,?)`).run(p.plan.id, p.plan.projectId, p.baseVersionId, p.plan.origin === 'external' ? 'editor-agent' : p.plan.origin, JSON.stringify(p.plan), p.plan.status, p.agentRunId, now, now, JSON.stringify(p.intentIds), p.message);
   }
   private updatePlan(planId: string, plan: EditPlanT | null, status: EditPlanT['status'], extra: { result?: ExecutionResultT; idempotencyKey?: string } = {}): void {
     const sets = ['status = @status', 'updated_at = @now'];
@@ -404,6 +406,77 @@ export class Workflow {
     return { plan: dto, done: Promise.resolve(dto) };
   }
 
+  /**
+   * The Editor Agent's input for one request: the rewrite envelope (FR-262 footage read, FR-286 channel profile, ADR-039 footage
+   * analysis + SFX assets, ADR-030 step tools) and the facts the plan is validated against. Shared by the in-app Editor run and the
+   * MCP brief (ADR-044), so an external assistant plans from exactly what the Editor Agent sees.
+   */
+  private async editorEnvelope(projectId: string, head: ReturnType<CompositionStore['head']>, intents: EditIntentT[], message: string | undefined, extras: AgentPlanExtras,
+    o: { signal?: AbortSignal; excludePlanId?: string; say?: (p: RunProgress) => void } = {}) {
+    const queue = this.loadQueue(projectId);
+    let assets = this.store.facts(projectId);
+    const tier = this.ctx.hooks.tier(), lockedKeys = lockedKeysFromQueue(queue);
+    // FR-262: "buat video dari footage ini": transcribe the footage first (video assets with sound and no transcript yet), so the
+    // plan trims to what is said; bounded (≤ 8 clips, ≤ 10 min of footage, 150 s), skipped without a transcription model.
+    const unread = assets.filter((a) => a.kind === 'video' && a.status === 'ready' && a.hasAudio === true && !a.transcript);
+    if (message && unread.length && FOOTAGE_REQUEST_RE.test(message) && this.ctx.hooks.readFootage && unread.reduce((n, a) => n + (a.durationMs ?? 0), 0) <= 600_000) {
+      o.say?.({ phase: 'tool', tool: 'footage.read' });
+      try { const read = await this.ctx.hooks.readFootage(projectId, unread.slice(0, 8).map((a) => a.id), { ...(o.signal ? { signal: o.signal } : {}) }); if (read.length) assets = this.store.facts(projectId); }
+      catch (e) { this.ctx.log.info({ projectId, code: e instanceof EmError ? e.code : 'EM-7101' }, 'footage read failed'); }
+    }
+    const notes = (this.ctx.db.prepare("SELECT json_extract(plan_json, '$.notes') AS n FROM edit_plans WHERE project_id = ? AND id != ? AND json_extract(plan_json, '$.notes') IS NOT NULL ORDER BY updated_at DESC LIMIT 1").get(projectId, o.excludePlanId ?? '') as { n: string } | undefined)?.n;
+    // FR-286: the channel profile (Settings ▸ Profil kanal); ADR-039: the footage analysis of a talking-head project and its SFX
+    // assets (made once here, cached for the sync validate / Execute paths; never made for projects without an analysis)
+    const channelProfile = (extras.channelProfile ?? this.ctx.settings.get().channelProfile ?? '').trim();
+    const footageAnalysis = latestAnalysis(this.ctx, projectId);
+    if (footageAnalysis && this.ctx.hooks.sfxAssets && !this.sfx.has(projectId)) { try { this.sfx.set(projectId, await this.ctx.hooks.sfxAssets(projectId)); assets = this.store.facts(projectId); } catch (e) { this.ctx.log.warn({ projectId, err: String(e).slice(0, 200) }, 'sfx assets not made'); } }
+    const env = buildRewriteEnvelope({ model: head.model, baseVersion: head.hash, assets, intents, lockedKeys, tier, ...(message ? { creatorMessage: message } : {}), ...(notes ? { creatorNotes: notes } : {}),
+      ...(extras.selection?.length ? { selection: extras.selection } : {}), ...(extras.playheadMs !== undefined ? { playheadMs: extras.playheadMs } : {}), ...(extras.attachments?.length ? { attachments: extras.attachments } : {}),
+      discussion: discussionFor(this.ctx, projectId, this.editorContextLength()),   // AI_WORKFLOW §10.1: shared chat context
+      ...(extras.targets?.length ? { targets: extras.targets } : {}), ...(channelProfile ? { channelProfile } : {}), ...(footageAnalysis ? { footageAnalysis } : {}) });
+    // ADR-030: generator plan steps (voice-over, captions) and whether their local models are installed.
+    let toolModels: { tts: ToolModel | null; stt: ToolModel | null } | undefined;
+    try { toolModels = await this.ctx.hooks.planToolModels?.(head.model.settings.language); } catch { toolModels = undefined; }
+    if (toolModels) env.capabilities.stepTools = { 'tts.generate': { available: !!toolModels.tts?.installed, ...(toolModels.tts ? { model: toolModels.tts.label } : {}) }, 'captions.generate': { script: true, sequence: !!toolModels.stt?.installed },
+      'music.generate': { available: !this.ctx.settings.get().privateMode, tracks: 28 } };   // FR-266: CC0 library (Private Mode blocks the download)
+    return { env, assets, tier, lockedKeys, toolModels };
+  }
+
+  /**
+   * ADR-044 (MCP): what the Editor Agent would receive for `message` — its system prompt and the envelope — for an external
+   * assistant that plans itself. Read-only: no run, no plan row, no chat intent.
+   */
+  async externalBrief(projectId: string, message: string): Promise<{ instructions: string; envelope: RewriteEnvelope; baseVersion: string }> {
+    const head = this.store.head(projectId);
+    const { env } = await this.editorEnvelope(projectId, head, [], message.trim() || undefined, {});
+    return { instructions: editorSystemPrompt(env) + editorSystemTail(env), envelope: env, baseVersion: head.hash };
+  }
+
+  /**
+   * ADR-044 (MCP): an EditPlan written by an external assistant, parsed and validated exactly like an Editor Agent reply (lenient
+   * parser, Locked Keys, the Reels composer, generator steps). Stored with origin `external`; a valid plan shows as a Plan Card in
+   * the Editor ("Usulan dari Claude") and waits for Execute. Invalid plans come back with the same correction text the Editor
+   * Agent gets, so the assistant can fix and resubmit.
+   */
+  async submitExternalPlan(projectId: string, reply: string, o: { client?: string; message?: string } = {}): Promise<{ plan: ReturnType<Workflow['planDtoFor']>; issues: Issue[]; correction: string | null; fixes: string[] }> {
+    const head = this.store.head(projectId);
+    const planId = this.ctx.newId();
+    const { assets, tier, lockedKeys, toolModels } = await this.editorEnvelope(projectId, head, [], undefined, {});
+    const ctx = { model: head.model, baseVersion: head.hash, assets, tier, lockedKeys, newId: this.ctx.newId, planId, projectId, language: head.model.settings.language, ...(toolModels ? { toolModels } : {}), ...this.reels(projectId) };
+    const parsed = parseModelReply(reply, { id: planId, projectId }, { model: head.model, baseVersion: head.hash, assets, language: head.model.settings.language });
+    if (!parsed.plan) throw new EmError('EM-4301', parsed.problem ?? 'The plan could not be read.', { status: 422, details: { reason: parsed.intents ? 'intents' : 'parse' } });
+    const client = (o.client ?? 'Claude').slice(0, 60);
+    const draft: EditPlanT = { ...parsed.plan, origin: 'external', baseVersion: parsed.plan.baseVersion || head.hash };
+    const v = validatePlan(draft, ctx);
+    const plan: EditPlanT = { ...v.plan, origin: 'external', client };
+    this.insertPlan({ plan, baseVersionId: head.versionId, intentIds: [], message: (o.message ?? '').slice(0, 4000) || null, agentRunId: null });
+    if (plan.status === 'valid') this.emitPlanReady(planId);
+    else this.emitPlanInvalid(projectId, plan, plan.status, plan.touchesLockedKeys.length ? 'EM-2302' : v.issues.find((i) => i.severity === 'block')?.code ?? 'EM-2303');
+    const blocking = v.issues.filter((i) => i.severity === 'block');
+    this.ctx.log.info({ agent: 'external', client, projectId, planId, status: plan.status, steps: plan.steps.length, ops: planOps(plan).length, repairs: parsed.fixes?.length ?? 0, validation: blocking.slice(0, 8).map((i) => `${i.code}@${i.path}`) }, 'external plan');
+    return { plan: this.planDtoFor(planId), issues: v.issues, correction: plan.status === 'valid' ? null : correctionMessage(plan, blocking, parsed.fixes), fixes: parsed.fixes ?? [] };
+  }
+
   activeRun(projectId: string): Run | undefined { for (const r of this.runs.values()) if (r.projectId === projectId) return r; return undefined; }
 
   /** `externalRunId`: the caller (S3 editor chat) owns that agent_runs row, its events and usage; only plan_id is linked here. */
@@ -437,33 +510,8 @@ export class Workflow {
     if (!external) this.ctx.bus.emit('agent.run.started', { at: now, projectId, run: this.runDto(runId), agent: 'editor', modelId: provider.model, planId });
 
     const done = (async () => {
-      const queue = this.loadQueue(projectId);
-      let assets = this.store.facts(projectId);
-      const tier = this.ctx.hooks.tier(), lockedKeys = lockedKeysFromQueue(queue);
-      // FR-262: "buat video dari footage ini": transcribe the footage first (video assets with sound and no transcript yet), so the
-      // plan trims to what is said; bounded (≤ 8 clips, ≤ 10 min of footage, 150 s), skipped without a transcription model.
-      const unread = assets.filter((a) => a.kind === 'video' && a.status === 'ready' && a.hasAudio === true && !a.transcript);
-      if (message && unread.length && FOOTAGE_REQUEST_RE.test(message) && this.ctx.hooks.readFootage && unread.reduce((n, a) => n + (a.durationMs ?? 0), 0) <= 600_000) {
-        const say = extras.onProgress ?? (external ? undefined : (p: RunProgress) => this.ctx.bus.emit('agent.run.progress', { at: this.ctx.now(), projectId, runId, agent: 'editor', ...p }));
-        say?.({ phase: 'tool', tool: 'footage.read' });
-        try { const read = await this.ctx.hooks.readFootage(projectId, unread.slice(0, 8).map((a) => a.id), { signal: ac.signal }); if (read.length) assets = this.store.facts(projectId); }
-        catch (e) { this.ctx.log.info({ projectId, code: e instanceof EmError ? e.code : 'EM-7101' }, 'footage read failed'); }
-      }
-      const notes = (this.ctx.db.prepare("SELECT json_extract(plan_json, '$.notes') AS n FROM edit_plans WHERE project_id = ? AND id != ? AND json_extract(plan_json, '$.notes') IS NOT NULL ORDER BY updated_at DESC LIMIT 1").get(projectId, planId) as { n: string } | undefined)?.n;
-      // FR-286: the channel profile (Settings ▸ Profil kanal); ADR-039: the footage analysis of a talking-head project and its SFX
-      // assets (made once here, cached for the sync validate / Execute paths; never made for projects without an analysis)
-      const channelProfile = (extras.channelProfile ?? this.ctx.settings.get().channelProfile ?? '').trim();
-      const footageAnalysis = latestAnalysis(this.ctx, projectId);
-      if (footageAnalysis && this.ctx.hooks.sfxAssets && !this.sfx.has(projectId)) { try { this.sfx.set(projectId, await this.ctx.hooks.sfxAssets(projectId)); assets = this.store.facts(projectId); } catch (e) { this.ctx.log.warn({ projectId, err: String(e).slice(0, 200) }, 'sfx assets not made'); } }
-      const env = buildRewriteEnvelope({ model: head.model, baseVersion: head.hash, assets, intents, lockedKeys, tier, ...(message ? { creatorMessage: message } : {}), ...(notes ? { creatorNotes: notes } : {}),
-        ...(extras.selection?.length ? { selection: extras.selection } : {}), ...(extras.playheadMs !== undefined ? { playheadMs: extras.playheadMs } : {}), ...(extras.attachments?.length ? { attachments: extras.attachments } : {}),
-        discussion: discussionFor(this.ctx, projectId, this.editorContextLength()),   // AI_WORKFLOW §10.1: shared chat context
-        ...(extras.targets?.length ? { targets: extras.targets } : {}), ...(channelProfile ? { channelProfile } : {}), ...(footageAnalysis ? { footageAnalysis } : {}) });
-      // ADR-030: generator plan steps (voice-over, captions) and whether their local models are installed.
-      let toolModels: { tts: ToolModel | null; stt: ToolModel | null } | undefined;
-      try { toolModels = await this.ctx.hooks.planToolModels?.(head.model.settings.language); } catch { toolModels = undefined; }
-      if (toolModels) env.capabilities.stepTools = { 'tts.generate': { available: !!toolModels.tts?.installed, ...(toolModels.tts ? { model: toolModels.tts.label } : {}) }, 'captions.generate': { script: true, sequence: !!toolModels.stt?.installed },
-        'music.generate': { available: !this.ctx.settings.get().privateMode, tracks: 28 } };   // FR-266: CC0 library (Private Mode blocks the download)
+      const say = extras.onProgress ?? (external ? undefined : (p: RunProgress) => this.ctx.bus.emit('agent.run.progress', { at: this.ctx.now(), projectId, runId, agent: 'editor', ...p }));
+      const { env, assets, tier, lockedKeys, toolModels } = await this.editorEnvelope(projectId, head, intents, message, extras, { signal: ac.signal, excludePlanId: planId, ...(say ? { say } : {}) });
       const t0 = Date.now();
       let usage: ChatUsage[] = [];
       // FR-084: plan deltas stream as agent.run.delta (the S3 chat passes its own emitter for its run; queue-started runs use one here).

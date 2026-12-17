@@ -98,7 +98,7 @@ export const BLOCK_KINDS = ['heading', 'chip', 'tag', 'source', 'icon', 'rows', 
 /** ADR-041: blocks that become a full-frame cutaway over the speaker (the bubble is not placed while one is on). */
 export const CUTAWAY_KINDS: readonly string[] = ['image', 'video'];
 export type BlockKind = (typeof BLOCK_KINDS)[number];
-export const ICON_NAMES = ['reactor', 'chip-ai', 'bolt', 'atom', 'data-center', 'shield', 'check', 'sun', 'cloud', 'moon', 'solar-panel', 'factory', 'card-ace', 'qr', 'play', 'globe', 'chat', 'money', 'clock', 'warning'] as const;
+export const ICON_NAMES = ['reactor', 'chip-ai', 'bolt', 'atom', 'data-center', 'shield', 'check', 'sun', 'cloud', 'moon', 'solar-panel', 'factory', 'card-ace', 'qr', 'play', 'globe', 'chat', 'money', 'clock', 'warning', 'download', 'upload', 'hacker', 'robot', 'search', 'lock', 'unlock', 'code', 'bug', 'wifi', 'laptop', 'phone', 'dam', 'water', 'power-tower', 'bus', 'train', 'car', 'building', 'city', 'home', 'hospital', 'person', 'people', 'megaphone', 'document', 'news', 'calendar', 'pin', 'chart-up', 'chart-down', 'target', 'key', 'eye', 'lightbulb', 'gear', 'fire', 'heart', 'star', 'trophy', 'rocket', 'question', 'x-mark', 'siren'] as const;
 export const TAG_TONES = ['info', 'warn', 'opinion', 'illustration'] as const;
 const short = (max: number) => z.string().min(1).max(max);
 const frac = z.number().min(0).max(1);
@@ -223,6 +223,8 @@ export const SpecScene = z.object({
   /** ADR-039 talking-head roles: the cut id (talk / explain), punch-in zoom and spoken-word pops (talk), the speaker bubble (explain), graphics blocks. */
   cut: z.string().min(1).max(40).optional(),
   zoom: z.object({ from: z.number().min(1).max(3), to: z.number().min(1).max(3) }).strict().optional(),
+  /** talk: the face centre in this cut's master frame (fractions), when it differs from talkingHead.face. */
+  face: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict().optional(),
   pops: z.array(z.object({ say: z.string().min(1).max(80), amount: z.number().min(0).max(1).optional() }).strict()).max(8).optional(),
   bubble: z.object({ sizeU: px(120, 600).optional(), ringColour: SpecHex.optional(), ringWidthU: px(0, 40).optional(), topU: px(0, 1900).optional(), focus: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1), zoom: z.number().min(0.2).max(3) }).strict().optional(),
     /** Build kit F3 / A27: no face that looks down, away or has closed eyes in the bubble for more than 0.3 s — `hide` drops the bubble for the
@@ -248,6 +250,8 @@ export const TITLE_STYLES = ['boxed', 'highlight', 'plain'] as const;
 export const SpecTalkingHead = z.object({
   masterAssetId: z.string().min(1).max(80).optional(), voiceAssetId: z.string().min(1).max(80).optional(), analysisId: z.string().min(1).max(80).optional(),
   offsetMs: z.number().int().min(-600_000).max(600_000).optional(), cuts: z.array(SpecCut).max(60).optional(),
+  /** Where the speaker's face centre is in the upright master frame (fractions); talk scenes are framed so it sits centred. */
+  face: z.object({ x: z.number().min(0).max(1), y: z.number().min(0).max(1) }).strict().optional(),
 }).strict();
 
 export const SpecVoiceClip = z.object({
@@ -294,6 +298,8 @@ export const VideoSpec = z.object({
   captions: z.union([z.boolean(), z.object({
     from: z.literal('analysis').optional(), keywords: z.array(z.object({ words: z.array(z.string().min(1).max(40)).min(1).max(20), colour: SpecHex }).strict()).max(8).optional(),
     yU: px(0, 1900).optional(), fontSizeU: px(34, 140).optional(), maxWords: z.number().int().min(1).max(6).optional(),
+    /** Reels 59 QA: the Creator's caption fixes (what was really said), applied to the analysis words on every recompose. */
+    corrections: z.array(z.object({ find: z.string().min(1).max(200), replace: z.string().min(1).max(200) }).strict()).max(12).optional(),
   }).strict()]).optional(),
   /** FR-261: caption look for those captions (default preset:caption.karaoke on footage). */
   captionStyle: z.string().regex(/^preset:caption\.[a-z0-9-]+$/).optional(),

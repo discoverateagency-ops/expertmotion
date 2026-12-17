@@ -14,6 +14,8 @@ export interface BootstrapMessage {
   /** FR-205: the OS Videos folder (Electron `app.getPath('videos')`, follows Windows Known Folder / OneDrive redirection);
    *  default export folder `<videosDir>/Expertmotion` and an allowed output root. Not secret. */
   readonly videosDir?: string;
+  /** ADR-044: this executable, for the MCP connection snippet (`<exe> --mcp`). Not secret. */
+  readonly exePath?: string;
 }
 
 export interface ShutdownMessage {
@@ -32,14 +34,15 @@ export type ServiceToShell = { type: 'ready'; port: number } | { type: 'fatal'; 
 
 const HEX32 = /^[0-9a-f]{64}$/;
 
-export function buildBootstrap(args: { token: string; port: number; dataDir: string; dbKeyHex: string; promptKeyHalf?: string; videosDir?: string | undefined }): BootstrapMessage {
+export function buildBootstrap(args: { token: string; port: number; dataDir: string; dbKeyHex: string; promptKeyHalf?: string; videosDir?: string | undefined; exePath?: string | undefined }): BootstrapMessage {
   if (args.token.length < 16) throw new Error('bootstrap: token too short');
   if (!Number.isInteger(args.port) || args.port <= 0 || args.port > 65535) throw new Error('bootstrap: bad port');
   if (args.dataDir.length === 0) throw new Error('bootstrap: empty dataDir');
   if (!HEX32.test(args.dbKeyHex)) throw new Error('bootstrap: dbKeyHex must be 64 lowercase hex chars (32 bytes)');
   if (args.promptKeyHalf !== undefined && args.promptKeyHalf !== '' && !HEX32.test(args.promptKeyHalf)) throw new Error('bootstrap: promptKeyHalf must be 64 lowercase hex chars');
   const videosDir = args.videosDir && args.videosDir.length <= 1024 && !args.videosDir.includes('\0') && /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(args.videosDir) ? args.videosDir : undefined;
-  return { type: 'bootstrap', token: args.token, port: args.port, dataDir: args.dataDir, dbKeyHex: args.dbKeyHex, ...(args.promptKeyHalf ? { promptKeyHalf: args.promptKeyHalf } : {}), ...(videosDir ? { videosDir } : {}) };
+  const exePath = args.exePath && args.exePath.length <= 1024 && !args.exePath.includes('\0') && /^(?:[A-Za-z]:[\\/]|\\\\|\/)/.test(args.exePath) ? args.exePath : undefined;
+  return { type: 'bootstrap', token: args.token, port: args.port, dataDir: args.dataDir, dbKeyHex: args.dbKeyHex, ...(args.promptKeyHalf ? { promptKeyHalf: args.promptKeyHalf } : {}), ...(videosDir ? { videosDir } : {}), ...(exePath ? { exePath } : {}) };
 }
 
 export const shutdownMessage: ShutdownMessage = { type: 'shutdown' };

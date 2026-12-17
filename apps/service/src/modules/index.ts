@@ -18,8 +18,9 @@ import { generatorsModule } from './generators.js';
 import { modelsModule } from './models.js';
 import { diagnosticsModule } from './diagnostics.js';
 import { eventsModule } from './events.js';
+import { mcpModule } from './mcp.js';
 
 export const MODULES: readonly ServiceModule[] = [
   health, settingsModule, licenseModule, hardwareModule, providersModule, usageModule, projectsModule, compositionModule, assetsModule, mediaModule,
-  catalogueModule, intentsModule, agentsModule, rendersModule, generatorsModule, modelsModule, diagnosticsModule, eventsModule,
+  catalogueModule, intentsModule, agentsModule, rendersModule, generatorsModule, modelsModule, diagnosticsModule, eventsModule, mcpModule,
 ];

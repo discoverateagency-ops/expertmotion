@@ -6,10 +6,11 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Clapperboard, Copy, FolderOpen, Image as ImageIcon, Loader, MoreVertical, RotateCw, Scissors, Sparkles, XCircle } from 'lucide-react';
 import { useStore } from '../state/store.js';
 import { currentOutputProfile } from '../state/store.js';
-import type { CoverInput, FootageCutDto, OutputDto, PlanDto, Rotation } from '../api/types.js';
+import type { AgentKind, CoverInput, FootageCutDto, OutputDto, PlanDto, Rotation } from '../api/types.js';
 import { PREP_STAGES } from '../api/types.js';
 import { Button, IconButton, MenuItem, Popover, cx, inputCls } from '../components/ui.js';
 import { copyText } from '../api/client.js';
+import { prepWarningText } from './prep-warnings.js';
 import { cutRows, cutsTotalMs, fmtMs, footagePair, prepStageIndex, sheetGrid } from './reels-logic.js';
 
 const ROTATIONS: Rotation[] = [0, 90, 180, 270];
@@ -83,7 +84,7 @@ export function PrepCard() {
             </table>
           )}
           {analysis.dropped.length > 0 && <span data-el="agent.chat.prep.dropped" className="text-[11px] text-em-muted">{t('ui.agent.prep.dropped', { n: analysis.dropped.length })}</span>}
-          {analysis.warnings.map((w, i) => <span key={i} className="text-[11px] text-em-warn">{w}</span>)}
+          {analysis.warnings.map((w, i) => <span key={i} data-el="agent.chat.prep.warning" className="text-[11px] text-em-warn">{prepWarningText(w, state.settings?.uiLanguage ?? 'en')}</span>)}
         </div>
       )}
       {status === 'failed' && (
@@ -200,7 +201,12 @@ export function StageButtons({ plan }: { plan?: PlanDto | null }) {
     setBusy(which);
     try {
       // a plan that is still a proposal is applied first (a stale one re-plans and the card says so; the render then shows the current head)
-      if (which === 'preview' && plan && (plan.status === 'valid' || plan.status === 'stale')) await actions.execute();
+      // Reels 59 QA: a plan that removes the old Reel first asks on its card; Pratinjau rendered the OLD timeline meanwhile. It renders
+      // only once the plan is applied; otherwise it points at the card's question.
+      if (which === 'preview' && plan && (plan.status === 'valid' || plan.status === 'stale')) {
+        const done = await actions.execute();
+        if (done !== 'executed') { if (done === 'needs-confirm') actions.toast('info', 'ui.agent.stage.preview.confirmfirst'); return; }
+      }
       const clips = hasClips || (plan && plan.status !== 'executed' && plan.steps.length > 0);
       if (!clips) { actions.toast('info', 'ui.agent.stage.render.noclips'); return; }
       const id = await actions.startRender({ outputProfile: { ...currentOutputProfile(state), resolution }, performanceProfile: state.performanceProfile });
@@ -217,9 +223,10 @@ export function StageButtons({ plan }: { plan?: PlanDto | null }) {
 }
 
 /** agent.chat.menu: the chat header's menu — Profil kanal (settings editor) and Siapkan rekaman. */
-export function ChatMenu() {
+export function ChatMenu({ agent = 'brainstorm' }: { agent?: AgentKind }) {
   const { state, actions, t } = useStore();
   const [open, setOpen] = useState(false);
+  const [confirmClear, setConfirmClear] = useState(false);
   const pair = footagePair(state.assets, state.assetSelection);
   return (
     <span className="relative">
@@ -228,6 +235,10 @@ export function ChatMenu() {
         <Popover onClose={() => setOpen(false)} role="menu" align="right" width={220} label={t('ui.agent.chat.menu')}>
           <MenuItem el="agent.chat.menu.profile" onClick={() => { setOpen(false); actions.setScreen({ kind: 'channel.profile' }); }}>{t('ui.scr.channel.title')}</MenuItem>
           <MenuItem el="agent.chat.menu.prep" disabledReason={pair ? null : t('ui.agent.stage.prep.needsassets')} onClick={() => { setOpen(false); if (pair) void actions.startPrep({ voiceAssetId: pair.audio, cameraAssetId: pair.video }); }}>{t('ui.agent.stage.prep.long')}</MenuItem>
+          {/* Reels 59 QA: R-083 existed without a button, so an outdated PRD could never leave the thread */}
+          {!confirmClear
+            ? <MenuItem el="agent.chat.menu.clear" disabledReason={state.messages[agent].length ? null : t('ui.agent.chat.clear.empty')} onClick={() => setConfirmClear(true)}>{t('ui.agent.chat.clear')}</MenuItem>
+            : <MenuItem el="agent.chat.menu.clear.confirm" onClick={() => { setOpen(false); setConfirmClear(false); void actions.clearConversation(agent); }}>{t('ui.agent.chat.clear.confirm')}</MenuItem>}
         </Popover>
       )}
     </span>

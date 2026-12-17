@@ -8,7 +8,6 @@ import {
 import { OPEN_HARDWARE_EVENT, useStore } from '../state/store.js';
 import { Button, IconButton, MenuItem, Popover, Progress, cx } from '../components/ui.js';
 import { HardwarePopover } from '../screens/Hardware.js';
-import { AppMark } from '../components/AppMark.js';
 import type { LibMode } from '../state/reducer.js';
 import type { ProjectSettingsExtras } from '../api/types.js';
 import { formatDuration, translate } from '../i18n/index.js';
@@ -80,9 +79,7 @@ export function Header() {
 
   return (
     <header className="relative z-20 flex h-12 shrink-0 items-center gap-1 border-b border-em-line bg-em-panel px-2">
-      <button type="button" data-el="hdr.logo" onClick={() => actions.setScreen({ kind: 'about' })} className="mr-2 flex items-center gap-2 rounded-[6px] px-1 text-[14px] font-bold tracking-tight hover:bg-em-panel-2" aria-label={t('ui.hdr.logo.a11y')}>
-        <AppMark size={22} />Expertmotion
-      </button>
+      {/* QA 2026-11-28: no second logo — the window title bar already shows the Expertmotion mark and name; About is in Bantuan */}
       <div className="relative">
         <button type="button" data-el="hdr.menu.file" data-popover-trigger="" aria-haspopup="menu" aria-expanded={menu === 'file' || menu === 'recent'} onClick={() => setMenu(menu === 'file' ? null : 'file')}
           className="flex h-12 items-center gap-1 px-2.5 text-[13px] font-medium text-em-text-2 hover:text-em-text"><Folder size={16} aria-hidden />{t('ui.hdr.menu.file')}</button>

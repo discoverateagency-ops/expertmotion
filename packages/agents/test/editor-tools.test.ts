@@ -63,6 +63,13 @@ describe('FR-072 images, FR-084 streamed goal, FR-081 dropped steps', () => {
     await runBrainstorm([{ role: 'user', content: 'lihat logo ini' }], {}, 'id', b, { images: [{ mediaType: 'image/png', data: 'AAAA' }] });
     expect(b.calls[0]!.messages.at(-1)!.images).toHaveLength(1);
   });
+  it('Reels 59 QA: a tool round before the plan does not stream a second goal glued to the first', async () => {
+    const { h, env, ctx } = setup();
+    let seen = '';
+    const prov = fakeProvider([{ text: JSON.stringify({ goal: 'Saya cek aset dulu' }), toolCalls: [{ id: 't1', name: 'assets_list', input: {} }] }, fade(h)], 'm', { nativeTools: true });
+    await runEditorAgent(env, prov, ctx, { onDelta: (d) => { seen += d; }, tools: { 'assets.list': () => [] } });
+    expect(seen).toBe('Saya cek aset dulu');
+  });
   it('streams only the plan goal', async () => {
     const { h, env, ctx } = setup();
     let seen = '';

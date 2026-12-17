@@ -18,6 +18,8 @@ import type { ProbeJson } from '../probe.js';
 import { ToolError, runTool, type ToolResult } from '../proc.js';
 
 export type FootageAnalysis = analysis.FootageAnalysis;
+/** Size of the frames the face measurement reads (portrait master: 72 × 128). */
+const FACE_W = 72, FACE_H = 128;
 export type Cut = analysis.Cut;
 export type SyncResult = analysis.SyncResult;
 export const PREP_STAGES = ['probe', 'sync', 'master', 'phrases', 'listen', 'takes', 'timing'] as const;
@@ -382,6 +384,27 @@ export async function runFootagePrep(d: PrepDeps, j: JobContext, projectId: stri
         gates.byEar!.sort((a, b) => a.atS - b.atS);
         gates.secondListen = { modelKey: d.second.modelKey, cuts: unclear.length, disagreements };
       } catch (e) { if (j.signal.aborted) throw e; warnings.push('second listening pass failed'); }
+    }
+  }
+  // QA 2026-11-28 (Reels 58: the bubble / talk framing used guessed face positions and kept landing off-centre): the face centre of
+  // every cut is MEASURED in the master (3 small frames per cut, skin region in the upper frame, median); the composer prefers it
+  if (masterAssetId) {
+    const master = getAsset(ctx, masterAssetId, projectId);
+    if (master) {
+      const src = sourceOf(ctx, master), fdir = path.join(dir, 'face'); fs.mkdirSync(fdir, { recursive: true });
+      for (const c of cuts) {
+        const pts: Array<analysis.FacePoint | null> = [];
+        for (const share of [0.3, 0.5, 0.7]) {
+          const atMs = Math.round(c.startMs + (c.endMs - c.startMs) * share), f = path.join(fdir, `${c.id}-${Math.round(share * 10)}.rgb`);
+          try {
+            await ff(['-v', 'error', '-nostdin', '-y', '-ss', sec(atMs), '-i', src, '-frames:v', '1', '-vf', `scale=${FACE_W}:${FACE_H}`, '-f', 'rawvideo', '-pix_fmt', 'rgb24', f], 30_000);
+            pts.push(analysis.faceCentreFromRgb(new Uint8Array(fs.readFileSync(f)), FACE_W, FACE_H));
+          } catch (e) { if (j.signal.aborted) throw e; pts.push(null); }
+        }
+        const face = analysis.medianFace(pts);
+        if (face) (c as Cut & { face?: { x: number; y: number } }).face = { x: face.x, y: face.y };
+      }
+      if (!cuts.some((c) => c.face)) warnings.push('the face position could not be measured in the master (no skin region found); framing uses the defaults');
     }
   }
   const result: FootageAnalysis = {

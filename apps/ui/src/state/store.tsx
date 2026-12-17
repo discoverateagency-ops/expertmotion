@@ -23,6 +23,8 @@ import { DESTRUCTIVE_OPS, destructiveItems, removalLabel } from '../agent/plan-p
 import { bootDecision, isBlocked, loadGuard, noteProjectClosed, noteProjectOpening } from '../startup/session-guard.js';
 import { clearScratch, isUntouched, loadScratch, promoteIfTouched, saveScratch } from '../startup/scratch.js';
 
+/** What `execute` did: applied, waits for the inline removal question, re-planned (stale), nothing to do, or failed. */
+export type ExecuteOutcome = 'executed' | 'needs-confirm' | 'replanned' | 'none' | 'failed';
 export interface Actions {
   openProject(id: string): Promise<void>;
   /** R-025: create (or reuse) the tour's sample project and open it; resolves with its id, or null on error. */
@@ -73,7 +75,8 @@ export interface Actions {
   /** Review U1: Re-plan / Run again of the plan on the card — the same picks and message on the current head (not the whole queue). */
   replan(): Promise<void>;
   /** `confirmed`: the Creator confirmed the removals the plan makes (EM-4310 inline confirmation, QA 2026-10-28 #17). */
-  execute(confirmed?: boolean): Promise<void>;
+  /** Reels 59 QA: says what happened, so Pratinjau renders only an APPLIED plan (a destructive plan first asks on its card). */
+  execute(confirmed?: boolean): Promise<ExecuteOutcome>;
   cancelPlan(): Promise<void>;
   /** FR-214 / review U2: Stop of the agent's current run — also while the send is in flight (the run is cancelled once its id is known). */
   stopRun(agent: AgentKind): Promise<void>;
@@ -82,6 +85,8 @@ export interface Actions {
   send(agent: AgentKind, text: string, attachments?: string[], target?: ElementRefT | null, targets?: ChatTarget[], documents?: string[], extra?: { /** FR-28x: a time typed in the message ("perbaiki di 0:23") wins over the playhead */ playheadMs?: number }): Promise<boolean>;
   /** FR-28x Reels: starts the Footage prep job (voice + camera) and shows its card in the chat; resolves the job id (null when refused). */
   startPrep(input: { voiceAssetId: string; cameraAssetId?: string; script?: string }): Promise<string | null>;
+  /** R-083 (Reels 59 QA): empties this agent's conversation of the open project ("Mulai obrolan baru"); the project itself is unchanged. */
+  clearConversation(agent: AgentKind): Promise<void>;
   /** FR-28x: answers the "Putar video?" question of a prep job that waits with `needs-input` (EM-1503). */
   continuePrep(rotation: 0 | 90 | 180 | 270): Promise<void>;
   /** FR-28x: loads the project's latest prep job and FootageAnalysis (on open / after a reload). */
@@ -428,7 +433,7 @@ export function StoreProvider({ runtime, children, initialPrefs }: { runtime: Ru
         await createIntent({ source: 'ui', category, splitEdit: edit, target: first ? { kind: first.kind, id: first.id } : { kind: 'playhead' }, plan: 'auto' }, label);
       },
       async transformEdit(edit, label) {
-        await createIntent({ source: 'ui', category: edit.kind === 'shape' ? 'shape' : 'asset', transformEdit: edit, target: { kind: edit.kind, id: edit.id }, plan: 'auto' }, label);
+        await createIntent({ source: 'ui', category: edit.kind === 'shape' ? 'shape' : edit.kind === 'text' ? 'text' : 'asset', transformEdit: edit, target: { kind: edit.kind, id: edit.id }, plan: 'auto' }, label);
       },
       async itemsEdit(edit, label) {
         const first = edit.items[0];
@@ -565,19 +570,19 @@ export function StoreProvider({ runtime, children, initialPrefs }: { runtime: Ru
           dispatch({ type: 'plan', plan: 'plan' in res ? res.plan : res });
         } catch (e) { error(e); }
       },
-      async execute(confirmed = false) {
+      async execute(confirmed = false): Promise<ExecuteOutcome> {
         const plan = stateRef.current.plan;
-        if (!plan) return;
+        if (!plan) return 'none';
         // FR-195 (collaboration safety): the Creator changed the Timeline after this plan was made. The Service would refuse it
         // (EM-2301, AI-013), so the Editor says so and plans again on the current head; the new plan needs its own Execute.
         const head = stateRef.current.head?.hash;
-        if (plan.status === 'stale' || (plan.status === 'valid' && head !== undefined && plan.baseVersion !== head)) { await replanStale(plan); return; }
-        if (plan.status !== 'valid') return;
+        if (plan.status === 'stale' || (plan.status === 'valid' && head !== undefined && plan.baseVersion !== head)) { await replanStale(plan); return 'replanned'; }
+        if (plan.status !== 'valid') return 'none';
         // QA 2026-10-28 #17: the plan now arrives with its ops (plan.ready), so removals are known before Execute; the Plan Card shows
         // them and asks inline. A plan whose ops were not loaded still gets EM-4310 from the Service, which opens the same question.
         const destructive = plan.steps.some((s) => s.ops.some((o) => DESTRUCTIVE_OPS.includes(o.op)));
-        if (destructive && !confirmed) { dispatch({ type: 'plan', plan: { ...plan, confirmRemoval: destructiveItems(plan, stateRef.current) } }); return; }
-        const run = async () => {
+        if (destructive && !confirmed) { dispatch({ type: 'plan', plan: { ...plan, confirmRemoval: destructiveItems(plan, stateRef.current) } }); return 'needs-confirm'; }
+        const run = async (): Promise<ExecuteOutcome> => {
           dispatch({ type: 'plan', plan: { ...plan, status: 'executing', confirmRemoval: undefined } });
           try {
             const r = await api.executePlan(plan.id, { confirmDestructive: destructive || confirmed });
@@ -588,22 +593,25 @@ export function StoreProvider({ runtime, children, initialPrefs }: { runtime: Ru
               const v = (r.toVersion ?? '').slice(0, 6);
               toast('success', 'ui.sys.toast.applied', { count: r.appliedOps, version: v }, { action: { labelKey: 'ui.sys.toast.undo', run: () => { void undo(); } } });
               announce(translate(stateRef.current.settings?.uiLanguage ?? 'en', 'ui.sys.live.applied', { version: v }));
+              return 'executed';
             } else {
               dispatch({ type: 'plan', plan: { ...plan, status: 'failed', errorCode: r.error?.code ?? 'EM-2307' } });
+              return 'failed';
             }
           } catch (e) {
-            if (e instanceof EmError && e.code === 'EM-2301') { await replanStale(plan); return; }
+            if (e instanceof EmError && e.code === 'EM-2301') { await replanStale(plan); return 'replanned'; }
             // FR-084: cancelled before the transaction started; the version is unchanged.
-            if (e instanceof EmError && e.code === 'EM-4303') { dispatch({ type: 'plan', plan: { ...plan, status: 'cancelled' } }); toast('info', 'err.EM-4303.title', undefined, { code: 'EM-4303' }); return; }
+            if (e instanceof EmError && e.code === 'EM-4303') { dispatch({ type: 'plan', plan: { ...plan, status: 'cancelled' } }); toast('info', 'err.EM-4303.title', undefined, { code: 'EM-4303' }); return 'failed'; }
             if (e instanceof EmError && e.code === 'EM-4310') {
               const items = ((e.details as { items?: Array<{ op: string; target?: { kind: string; id?: string; index?: number } }> } | undefined)?.items ?? []).map((x) => ({ op: x.op, label: removalLabel(x.op, x.target, stateRef.current) }));
-              dispatch({ type: 'plan', plan: { ...plan, status: 'valid', confirmRemoval: items.length ? items : destructiveItems(plan, stateRef.current) } }); return;
+              dispatch({ type: 'plan', plan: { ...plan, status: 'valid', confirmRemoval: items.length ? items : destructiveItems(plan, stateRef.current) } }); return 'needs-confirm';
             }
             dispatch({ type: 'plan', plan: { ...plan, status: 'valid' } });
             error(e);
+            return 'failed';
           }
         };
-        await run();
+        return run();
       },
       async sendDraftToEditor(message) {
         const id = pid(); if (!id) return false;
@@ -693,6 +701,10 @@ export function StoreProvider({ runtime, children, initialPrefs }: { runtime: Ru
         }
       },
       // ── FR-28x Reels: footage prep (R-130 `prep`, continue, footage-analysis) ──
+      async clearConversation(agent) {
+        const id = pid(); if (!id) return;
+        try { await api.clearConversation(id, agent); await reloadState(); } catch (e) { error(e); }
+      },
       async startPrep(input) {
         const id = pid(); if (!id) return null;
         try {

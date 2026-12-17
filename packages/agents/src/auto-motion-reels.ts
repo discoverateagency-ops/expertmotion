@@ -30,6 +30,11 @@ export const REELS = Object.freeze({
   bubbleSizeU: 260, bubbleTopU: 1640, ringColour: '#FFD43B', ringWidthU: 6,
   /** Where the face is in the SOURCE frame (fractions) and the CSS scale on the cover-fitted picture (1.6 ≈ 62 % of the frame fills the bubble). */
   focus: Object.freeze({ x: 0.5, y: 0.33, zoom: 1.6 }),
+  /** QA 2026-11-28 (Reels 58: "wajah tidak center, banyak tembok kosong"): talk scenes are framed on the face — the picture is scaled by
+   *  `scale` (times the punch-in) and shifted so the face centre lands at (0.5, `faceY`) of the frame, never uncovering an edge. */
+  talkFrame: Object.freeze({ scale: 1.4, faceY: 0.5, headRoom: 0.2 }),
+  /** QA 2026-11-28: duration fit — default limit (channel profile max_seconds 59.9 minus a frame margin) and the room kept around speech. */
+  fit: Object.freeze({ defaultMaxMs: 59_500, leadMs: 150, tailMs: 250, cardMinMs: 2500, posterMinMs: 3000 }),
   sfxLevel: 0.55, sfxLeadFrames: 2, musicVolume: 0.3, musicLift: 1.5, musicFadeInMs: 500, musicFadeOutMs: 2500, musicRampMs: 300,
   cardMs: 3000, holdMs: 1200, posterMs: 3500, posterScale: 0.78,
   zoomA: Object.freeze([1.12, 1.2] as const), zoomB: Object.freeze([1.28, 1.36] as const), popAmount: 0.1, popMs: 400,
@@ -42,6 +47,33 @@ export const REELS = Object.freeze({
   colours: Object.freeze({ bg: '#0B1526', bg2: '#121F38', text: '#F4F6FB', accent: '#FFD43B', accent2: '#4DD4C4', negative: '#FF5C5C', warning: '#FFA94D', muted: '#8A97B3' }),
 });
 /** The quality-gate safe area of the mode: graphics live in y 110 … 1250 (captions 1455 … 1640 and the bubble 1640 … 1900 are below it). */
+/**
+ * The talk-scene framing (op:clip.insert `transform`): scale REELS.talkFrame.scale and a shift (fractions of the frame) that puts the
+ * face centre at (0.5, faceY) at the middle of the punch-in, clamped so the picture still covers the frame at the smallest zoom.
+ * The engine applies `translate(x, y) scale(scale × zoom)` about the frame centre.
+ */
+export function talkFraming(face: { x: number; y: number }, zoom: { from: number; to: number }): { x: number; y: number; scale: number; rotation: number } {
+  const S = REELS.talkFrame.scale, mid = S * ((zoom.from + zoom.to) / 2), minScale = S * Math.min(zoom.from, zoom.to);
+  const lim = Math.max(0, (minScale - 1) / 2);
+  const clamp = (v: number) => Math.round(Math.max(-lim, Math.min(lim, v)) * 10_000) / 10_000;
+  return { x: clamp((0.5 - face.x) * mid), y: clamp((REELS.talkFrame.faceY - 0.5) - (face.y - 0.5) * mid), scale: S, rotation: 0 };
+}
+/**
+ * QA 2026-11-28 (Reels 58: black band on top of the round bubble): the bubble's focus point is clamped so the cover-fitted, zoomed
+ * picture always covers the square box (zoom >= 1; x / y inside the visible half-width / half-height for the source's aspect).
+ */
+export function bubbleFocus(f: { x: number; y: number; zoom: number }, src?: { width?: number; height?: number }): { x: number; y: number; zoom: number } {
+  const z = Math.max(1.4, f.zoom);                                      // the bubble is for the face: never wider than 1.4x
+  const a = src?.width && src?.height ? src.width / src.height : 9 / 16;             // the square box shows the full narrow side
+  const hw = (a < 1 ? 1 : 1 / a) / (2 * z), hh = (a < 1 ? a : 1) / (2 * z);
+  const c = (v: number, h: number) => Math.round(Math.min(1 - h, Math.max(h, v)) * 10_000) / 10_000;
+  return { x: c(f.x, hw), y: c(f.y, hh), zoom: Math.round(z * 1000) / 1000 };
+}
+/** Where the face centre actually lands (fraction of the frame height) at the middle of the punch-in, after the edge clamp. */
+export function talkFaceY(face: { x: number; y: number }, zoom: { from: number; to: number }): number {
+  const mid = REELS.talkFrame.scale * ((zoom.from + zoom.to) / 2);
+  return 0.5 + talkFraming(face, zoom).y + (face.y - 0.5) * mid;
+}
 export function reelsSafeArea(f: { w: number; h: number }): Safe { return { top: REELS.graphicsTopU, left: 88, right: 160, bottom: f.h - REELS.graphicsBottomU }; }
 
 export interface SfxPlacement { kind: SfxKind; scene: number; atMs: number; anchorMs: number; what: string }
@@ -61,6 +93,26 @@ const shapeTone = (t: string | undefined, fallback = 'info') => SHAPE_TONE[t ?? 
 const TAG_TONE: Record<string, keyof typeof REELS.colours> = { info: 'accent2', warn: 'warning', opinion: 'accent', illustration: 'muted', positive: 'accent2', negative: 'negative', warning: 'warning', neutral: 'muted', accent: 'accent', muted: 'muted', text: 'text' };
 
 /** Karaoke caption pages from timed words (recording time): ≤ `maxWords` per page, a new page at a pause ≥ `pauseMs` or after . ! ? , ; : — tokens shifted by `shiftMs` and kept inside [fromMs, toMs]. */
+const normCap = (w: string) => w.toLowerCase().replace(/[^\p{L}\p{N}]+/gu, '');
+/**
+ * Reels 59 QA: the Creator's caption corrections ("Gimana menurut pendapat kalian" was said "Bagaimana menurut kalian"): every run of
+ * words matching `find` (case and punctuation ignored) is replaced by the words of `replace`, spread over the same time span.
+ */
+export function correctCaptionWords(words: ReadonlyArray<TimedWord>, fixes: ReadonlyArray<{ find: string; replace: string }>): TimedWord[] {
+  let out = [...words];
+  for (const fx of fixes) {
+    const f = fx.find.split(/\s+/).map(normCap).filter(Boolean); const r = fx.replace.split(/\s+/).filter(Boolean);
+    if (!f.length || !r.length) continue;
+    for (let i = 0; i + f.length <= out.length; i++) {
+      if (!f.every((w, k) => normCap(out[i + k]!.text) === w)) continue;
+      const from = out[i]!.fromMs, to = out[i + f.length - 1]!.toMs, step = (to - from) / r.length;
+      const repl = r.map((t, k) => ({ text: t, fromMs: Math.round(from + k * step), toMs: Math.round(from + (k + 1) * step) }));
+      out = [...out.slice(0, i), ...repl, ...out.slice(i + f.length)];
+      i += repl.length - 1;
+    }
+  }
+  return out;
+}
 export function captionPagesFromWords(words: ReadonlyArray<TimedWord>, o: { shiftMs: number; fromMs: number; toMs: number; maxWords?: number; pauseMs?: number }): CaptionPageT[] {
   const maxWords = o.maxWords ?? REELS.captionMaxWords, pause = o.pauseMs ?? REELS.pauseMs;
   const inside = words.map((w) => ({ text: w.text.trim(), fromMs: Math.max(o.fromMs, Math.min(o.toMs, Math.round(w.fromMs + o.shiftMs))), toMs: Math.max(o.fromMs, Math.min(o.toMs, Math.round(w.toMs + o.shiftMs))) }))
@@ -88,6 +140,16 @@ export function finalProfile(o: { ratio?: Ratio; fps?: number } = {}) { return {
 interface SceneBuild { i: number; s: SpecSceneT; role: SceneRole; startMs: number; lenMs: number; endMs: number; cut: AnalysisCut | null; words: TimedWord[]; speech: boolean; silent: boolean; graphics: number[] }
 interface TextStyle { size: number; weight: number; colour: string; align?: 'left' | 'center' | 'right'; family?: string; lineHeight?: number; box?: { colour: string; padX: number; padY: number; radius: number }; opacity?: number }
 
+/** Smallest icon-label size: the composition quality floor for on-screen text (CM-008). */
+const LABEL_FLOOR_U = 34;
+/** Reels 59 QA: designed scenes (explain / card / hold / poster) sit on a subtle tech grid in the scene colour, not a flat fill. */
+const DESIGNED_BG = (bg: string, glow?: string) => ({ background: 'preset:background.grid', backgroundParams: { colourA: bg, cellPx: 60, ...(glow ? { colourB: glow } : {}) } });
+/** WCAG relative luminance of a #RRGGBB colour (0 black … 1 white); unknown formats count as dark. */
+export function relLuminance(hex: string): number {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return 0;
+  const ch = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * ch[0]! + 0.7152 * ch[1]! + 0.0722 * ch[2]!;
+}
 export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: string[]): ComposeOk {
   const base = ctx.model, risks: ComposeRisk[] = [];
   const lang = ctx.language ?? spec.language ?? base.settings.language, id = lang !== 'en';
@@ -98,7 +160,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const fadeMs = Math.round(2000 / fps);                                              // 2-frame audio fades at every cut
   const f = frameInUnits(ratio, base.settings.customRatio);
   const th = spec.talkingHead!, analysis: FootageAnalysisLike | undefined = ctx.footageAnalysis;
-  const cuts: AnalysisCut[] = th.cuts?.length ? th.cuts.map((c) => ({ id: c.id, startMs: c.startMs, endMs: c.endMs, text: c.text, words: c.words.map((w) => ({ text: w.text, fromMs: w.fromMs, toMs: w.toMs })), ...(c.lineIndex !== undefined ? { lineIndex: c.lineIndex } : {}) })) : analysis?.cuts ?? [];
+  const cuts: AnalysisCut[] = th.cuts?.length ? th.cuts.map((c) => ({ id: c.id, startMs: c.startMs, endMs: c.endMs, text: c.text, words: c.words.map((w) => ({ text: w.text, fromMs: w.fromMs, toMs: w.toMs })), ...(c.lineIndex !== undefined ? { lineIndex: c.lineIndex } : {}), ...((c as { face?: { x: number; y: number } }).face ? { face: (c as { face?: { x: number; y: number } }).face! } : analysis?.cuts.find((x) => x.id === c.id)?.face ? { face: analysis.cuts.find((x) => x.id === c.id)!.face! } : {}) })) : analysis?.cuts ?? [];
   const master = th.masterAssetId ?? analysis?.masterAssetId ?? null;
   const audioSrc = th.voiceAssetId ?? master ?? analysis?.voiceAssetId ?? null;
   if (!master) risks.push({ code: 'master-missing', severity: 'warn', message: id ? 'Rekaman master belum ada (jalankan Siapkan rekaman dulu); adegan bicara dibuat tanpa gambar.' : 'There is no master recording yet (run the footage prep first); speech scenes are made without picture.' });
@@ -113,6 +175,9 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const sc = spec.style?.colors ?? {};
   if (sc.accent) c.accent = sc.accent.toUpperCase(); if (sc.text) c.text = sc.text.toUpperCase(); if (sc.muted) c.muted = sc.muted.toUpperCase();
   const bg = spec.style?.background?.toUpperCase() ?? c.bg;
+  // QA 2026-11-28 (Versi B pink: "keterbacaan text kurang"): text drawn straight on a bright background turns near-black;
+  // text inside the dark panels / pills keeps the light colour
+  const onBg = relLuminance(bg) > 0.179 ? '#121212' : c.text;                       // 0.179: black text has the higher contrast
   const themeFont = String(getPreset(String(getPreset(base.theme.fontPairId)?.data?.['heading']))?.data?.['family'] ?? 'Plus Jakarta Sans');
   const headingFont = getPreset(REELS.headingFontPreset) ? REELS.headingFont : themeFont;
   if (headingFont !== REELS.headingFont) risks.push({ code: 'font-fallback', severity: 'info', message: id ? `Font ${REELS.headingFont} belum ada di katalog; memakai ${headingFont}.` : `The ${REELS.headingFont} font is not in the catalogue yet; using ${headingFont}.` });
@@ -122,6 +187,18 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const sourceTagY = spec.sourceTagYU ?? REELS.sourceTagYU;
   const ops: OperationT[] = [];
   const add = (op: string, args: Record<string, unknown>, target?: OperationT['target']) => { ops.push({ op, args, ...(target ? { target } : {}) }); return ops.length - 1; };
+  // Reels 59 QA: a second "susun ulang" appended the new Reel after the old one (7 + 7 scenes, 1:47). The talking-head mode builds the
+  // whole video, so the previous timeline content is removed first and the new composition replaces it.
+  const t0 = base.tracks;
+  const replaced = t0.video.length + t0.overlay.length + t0.text.length + t0.audio.length + t0.caption.pages.length > 0;
+  if (replaced) {
+    for (const l of t0.audio) add('op:audio.remove', {}, { kind: 'audio', id: l.id });
+    for (const o of t0.overlay) add(o.kind === 'shape' ? 'op:shape.remove' : 'op:overlay.remove', {}, { kind: o.kind, id: o.id });
+    for (const tl of t0.text) add('op:text.remove', {}, { kind: 'text', id: tl.id });
+    for (const c of [...t0.video].reverse()) add('op:clip.remove', {}, { kind: 'clip', id: c.id });
+    if (t0.caption.pages.length) add('op:caption.clear', {});
+    risks.push({ code: 'replaced-timeline', severity: 'info', message: id ? 'Video lama di lini masa diganti seluruhnya oleh susunan baru ini.' : 'The previous video on the timeline is replaced by this composition.' });
+  }
   const elements: ComposedElement[] = [];
   const sfx: SfxPlacement[] = [];
   const credits = new Set<string>(spec.credits ?? []);
@@ -140,7 +217,32 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
 
   // ── scene timing: a speech scene is exactly its cut (whole frames, never past the source); silent scenes their durationMs ──
   const cutById = new Map(cuts.map((x) => [x.id, x]));
-  let cursorMs = 0;                                                                   // scene starts = the sum of the frame-rounded scene lengths (deriveTiming adds durationMs the same way)
+  // QA 2026-11-28 (Reels 58 was 60.3 s with a 59.9 s profile limit): over the limit, the speech cuts lose their lead-in / tail room
+  // (kept: REELS.fit.leadMs before the first heard word, REELS.fit.tailMs after the last), then cards and the poster shrink to their minimum.
+  const limitMs = spec.maxDurationMs ?? REELS.fit.defaultMaxMs;
+  const natural = (c: (s: SpecSceneT) => number) => spec.scenes.reduce((a, s) => a + c(s), 0);
+  const silentMs = (s: SpecSceneT, min: boolean) => (min ? Math.min(s.durationMs ?? Infinity, s.role === 'poster' ? REELS.fit.posterMinMs : s.role === 'hold' ? REELS.holdMs : REELS.fit.cardMinMs) : s.durationMs ?? (s.role === 'hold' ? REELS.holdMs : s.role === 'poster' ? REELS.posterMs : REELS.cardMs));
+  const cutLen = (s: SpecSceneT) => { const c = s.cut ? cutById.get(s.cut) : undefined; return c ? c.endMs - c.startMs : 0; };
+  const isSpeech = (s: SpecSceneT) => SPEECH_ROLES.includes(s.role);
+  const shortSilent = new Set<SpecSceneT>();
+  if (natural((s) => (isSpeech(s) ? cutLen(s) : silentMs(s, false))) > limitMs) {
+    let saved = 0;
+    for (const c of cuts) {
+      const heard = c.words.filter((w) => !w.unheard);
+      if (!heard.length) continue;
+      const from = Math.max(c.startMs, heard[0]!.fromMs - REELS.fit.leadMs), to = Math.min(c.endMs, heard[heard.length - 1]!.toMs + REELS.fit.tailMs);
+      if (to - from < 500) continue;
+      saved += (from - c.startMs) + (c.endMs - to);
+      cutById.set(c.id, { ...c, startMs: from, endMs: to });
+    }
+    const tightMin = natural((s) => (isSpeech(s) ? cutLen(s) : silentMs(s, true)));
+    const shrinkSilent = natural((s) => (isSpeech(s) ? cutLen(s) : silentMs(s, false))) > limitMs;
+    if (shrinkSilent) for (const s of spec.scenes) if (!isSpeech(s) && s.role !== 'hold') shortSilent.add(s);
+    risks.push({ code: 'fit-duration', severity: tightMin > limitMs ? 'warn' : 'info', message: id
+      ? `Durasi dipadatkan ke batas ${(limitMs / 1000).toFixed(1).replace('.', ',')} dtk: jeda awal/akhir tiap potongan dipangkas (${(saved / 1000).toFixed(1).replace('.', ',')} dtk)${shrinkSilent ? ', kartu dan poster dipersingkat' : ''}.`
+      : `Fitted to the ${(limitMs / 1000).toFixed(1)} s limit: lead-in / tail room of the cuts trimmed (${(saved / 1000).toFixed(1)} s)${shrinkSilent ? ', cards and poster shortened' : ''}.` });
+  }
+  let cursorMs = 0;                                                                  // scene starts = the sum of the frame-rounded scene lengths (deriveTiming adds durationMs the same way)
   const builds: SceneBuild[] = [];
   spec.scenes.forEach((s, i) => {
     const speech = SPEECH_ROLES.includes(s.role);
@@ -149,7 +251,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
       cut = s.cut ? cutById.get(s.cut) ?? null : null;
       if (!cut) { risks.push({ code: 'unknown-cut', severity: 'warn', message: id ? `Adegan ${i + 1}: potongan "${s.cut ?? '(kosong)'}" tidak ada di analisis rekaman; adegan dilewati.` : `Scene ${i + 1}: cut "${s.cut ?? '(none)'}" is not in the footage analysis; the scene is skipped.` }); return; }
     }
-    const wantMs = speech ? cut!.endMs - cut!.startMs : s.durationMs ?? (s.role === 'hold' ? REELS.holdMs : s.role === 'poster' ? REELS.posterMs : REELS.cardMs);
+    const wantMs = speech ? cut!.endMs - cut!.startMs : silentMs(s, shortSilent.has(s));
     const lenF = Math.max(framesOf(500, fps), speech ? Math.floor((wantMs * fps) / 1000) : framesOf(wantMs, fps));
     const startMs = cursorMs, lenMs = toMs(lenF);
     builds.push({ i, s, role: s.role, startMs, lenMs, endMs: startMs + lenMs, cut, words: cut?.words ?? [], speech, silent: !speech, graphics: [] });
@@ -285,7 +387,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         if (bk.kind === 'chip') {
           // a chip = pill + icon + label as ONE unit (the pill `holds` both for the quality gate); the label gets 12 u of slack so a
           // width measured at full width never wraps inside its own pill. Talk scenes: one chip per row, staggered left / centre /
-          // right from the bottom of the graphics area upward (around the lower third, above the captions), never overlapping.
+          // right from the bottom of their area upward (talk scenes: the wall above the head, see faceTopU), never overlapping.
           const slack = 12, pad = sz(36), rowGap = sz(16);
           const stagger = b.role === 'talk';
           // the pill is sized from the label's REAL geometry at the width it will get (the text estimator balances long labels over
@@ -315,17 +417,39 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
           });
           if (!stagger) y = rowTop + rowH + gap;
         } else {
-          const cols = run.length, tile = Math.min(sz(260), W / cols), icon = Math.min(sz(150), tile * 0.6);
-          const left = X0 + (W - tile * cols) / 2;
-          let rowH = icon;
+          // Reels 59 QA: five icons in ONE row gave ~100 u icons and labels broken mid-word ("Menca ri celah keama nan"). Now an
+          // illustrated panel: a grid of at most 3 per row (4 → 2 × 2, 5 → 3 + 2), icons up to 230 u, every label sized so its
+          // longest word fits the tile (never broken inside a word, ≥ 34 u, the CM-008 floor), on a dark rounded panel with an accent outline.
+          const perRow = run.length <= 3 ? run.length : Math.ceil(run.length / 2);
+          const rows = Math.ceil(run.length / perRow);
+          const padP = sz(36), innerW = W - padP * 2, tile = innerW / perRow;
+          const icon = Math.min(sz(230), tile * 0.62);
+          const labelW = Math.max(60, tile - sz(20));
+          const labelSize = (s: string): number => {
+            let size = sz(42);
+            const longest = s.split(/\s+/).reduce((a, w) => (w.length > a.length ? w : a), '');
+            while (size > LABEL_FLOOR_U && measure(longest, size, 700, 10_000).w > labelW - 8) size -= 2;   // ≥ the quality floor (CM-008: 34 u)
+            return size;
+          };
+          const sizes = run.map((ic) => (ic.text ? labelSize(ic.text) : 0));
+          const common = Math.min(...sizes.filter((s) => s > 0), sz(42));                 // one label size per panel looks designed
+          const labelH = run.reduce((h, ic) => (ic.text ? Math.max(h, measure(ic.text, common, 700, labelW).h) : h), 0);
+          const cellH = icon + (labelH ? sz(14) + labelH : 0);
+          const rowGapP = sz(28);
+          const panelH = padP * 2 + rows * cellH + (rows - 1) * rowGapP;
+          const firstAt = rel(run[0]!, `icon panel`);
+          shape(b, 'rect', X0 + W / 2, y + panelH / 2, W, panelH, c.bg2, firstAt, pop(400), { cornerRadius: sz(36) }, { opacity: 0.92 }, 'icon-panel');
+          shape(b, 'rect', X0 + W / 2, y + panelH / 2, W, panelH, c.accent2, firstAt, pop(400), { cornerRadius: sz(36), outline: true }, { opacity: 0.85 }, 'icon-panel-edge');
           run.forEach((ic, j) => {
             const at = rel(ic, `icon ${ic.icon}`); idx++;
-            const cx = left + tile * j + tile / 2;
-            shape(b, 'icon', cx, y + icon / 2, icon, icon, ic.color ?? c.accent, at, pop(500), { icon: ic.icon, accent: ic.accent ?? c.accent2 }, {}, 'icon');
-            if (ic.text) { const bx = text(b, ic.text, { size: sz(44), weight: 600, colour: c.muted, align: 'center' }, cx - tile / 2, y + icon + sz(12), tile, at, rise(400, 24), 'icon-label'); rowH = Math.max(rowH, bx.y1 - y); }
+            const r = Math.floor(j / perRow), inRow = Math.min(perRow, run.length - r * perRow);
+            const left = X0 + padP + (innerW - tile * inRow) / 2;                         // a short last row is centred
+            const cx = left + tile * (j - r * perRow) + tile / 2, top = y + padP + r * (cellH + rowGapP);
+            shape(b, 'icon', cx, top + icon / 2, icon, icon, ic.color ?? c.text, at, pop(500), { icon: ic.icon, accent: ic.accent ?? c.accent }, {}, 'icon');
+            if (ic.text) text(b, ic.text, { size: common, weight: 700, colour: c.text, align: 'center' }, cx - labelW / 2, top + icon + sz(14), labelW, at, rise(400, 24), 'icon-label');
             playSfx(b, blockSfxKind(ic) ?? 'pop', at, `icon ${ic.icon}`);
           });
-          y += rowH + gap;
+          y += panelH + gap;
         }
         n = m; continue;
       }
@@ -333,10 +457,10 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
       const kind = blockSfxKind(bk);
       switch (bk.kind) {
         case 'heading': {
-          const bx = b.role === 'talk' ? talkHeading(b, bk.text!, y, at) : text(b, bk.text!, { size: sz(72), weight: 800, colour: bk.color ?? c.text }, X0, y, W, at, motion('preset:motion.word-stagger', 500, { staggerFrames: 3 }), 'heading');
+          const bx = b.role === 'talk' ? talkHeading(b, bk.text!, y, at) : text(b, bk.text!, { size: sz(72), weight: 800, colour: bk.color ?? onBg }, X0, y, W, at, motion('preset:motion.word-stagger', 500, { staggerFrames: 3 }), 'heading');
           y = bx.y1 + gap; break;
         }
-        case 'text': { const bx = text(b, bk.text!, { size: sz(56), weight: 500, colour: bk.color ?? c.text, lineHeight: 1.25 }, X0, y, W, at, rise(), 'text'); y = bx.y1 + gap; break; }
+        case 'text': { const bx = text(b, bk.text!, { size: sz(56), weight: 500, colour: bk.color ?? onBg, lineHeight: 1.25 }, X0, y, W, at, rise(), 'text'); y = bx.y1 + gap; break; }
         case 'note': { const bx = text(b, bk.text!, { size: sz(50), weight: 500, colour: bk.color ?? tone(bk.tone, 'muted'), lineHeight: 1.25 }, X0 + sz(28), y, W - sz(28), at, rise(), 'note');
           shape(b, 'rect', X0 + sz(5), (bx.y0 + bx.y1) / 2, sz(8), bx.y1 - bx.y0, tone(bk.tone, 'accent'), at, motion('preset:motion.grow', 400, { direction: 'down' }), { cornerRadius: 4 }, {}, 'note-bar', `note:${bk.text}`); y = bx.y1 + gap; break; }
         case 'stat': {
@@ -347,8 +471,13 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
           y += gap; if (kind) playSfx(b, kind, at, `stat ${bk.value}`); break;
         }
         case 'tag': {
-          const m = measure(bk.text!, sz(36), 700, W, 'Inter'), w = Math.min(W, m.w + sz(48)), h = sz(60);
-          shape(b, 'tag', X0 + w / 2, y + h / 2, w, h, tone(bk.tone, 'accent'), at, pop(400), { text: bk.text!.slice(0, 120), tone: shapeTone(bk.tone) }, {}, 'tag');
+          // Reels 59 QA: on camera (talk / hook) a tag is a STAMP — large, tilted, alternating sides — not a small pill in a corner
+          const stamp = b.role === 'talk';
+          const fs = stamp ? sz(52) : sz(36);
+          const m = measure(bk.text!, fs, 800, W, 'Inter'), w = Math.min(W, m.w + (stamp ? sz(72) : sz(48))), h = stamp ? sz(100) : sz(60);
+          const tilt = stamp ? (idx % 2 === 0 ? -4 : 3) : 0;
+          const x = stamp && idx % 2 === 1 ? X0 + W - w : X0;
+          shape(b, 'tag', x + w / 2, y + h / 2, w, h, tone(bk.tone, 'accent'), at, pop(400), { text: bk.text!.slice(0, 120), tone: shapeTone(bk.tone) }, tilt ? { rotation: tilt } : {}, 'tag');
           y += h + gap; if (kind) playSfx(b, kind, at, `tag "${bk.text}"`); break;
         }
         case 'rows': {
@@ -407,14 +536,25 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
     return y - gap;
   };
   /** Lays a scene's blocks out; when they run past the graphics bottom the scene is laid out again smaller (≥ 55 %). */
-  const flowFitted = (b: SceneBuild, blocks: readonly SpecBlockT[], top: number, maxBottom: number, head?: (k: number) => number) => {
+  const flowFitted = (b: SceneBuild, blocks: readonly SpecBlockT[], top: number, maxBottom: number, head?: (k: number) => number, centre = false) => {
     const ops0 = ops.length, els0 = elements.length, risks0 = risks.length, sfx0 = sfx.length, g0 = b.graphics.length;
     for (let k = 1, attempt = 0; ; attempt++) {
       const y0 = head ? head(k) : top;
+      const opsH = ops.length, elsH = elements.length;
       const bottom = flowBlocks(b, blocks, y0, k, maxBottom);
+      // Reels 59 QA: explain panels sat at the top with an empty middle above the bubble; the blocks under the heading move down into
+      // the free space (45 %, ≥ 40 u), source tags keep their fixed line
+      if (centre && bottom <= maxBottom && maxBottom - bottom > 40) {
+        const dy = Math.round((maxBottom - bottom) * 0.45);
+        for (let i = opsH; i < ops.length; i++) {
+          const a = ops[i]!.args as { position?: { x: number; y: number }; presetId?: unknown };
+          if (a.position && typeof a.position.y === 'number' && !String(a.presetId ?? '').includes('source-tag')) a.position = { ...a.position, y: round1(a.position.y + dy) };
+        }
+        for (let i = elsH; i < elements.length; i++) { const e = elements[i]!; if (!e.key.includes(':source:')) e.box = { ...e.box, y0: e.box.y0 + dy, y1: e.box.y1 + dy }; }
+      }
       if (bottom <= maxBottom || attempt >= 4) {
         if (bottom > maxBottom) risks.push({ code: 'scene-tight', severity: 'warn', message: id ? `Adegan ${b.i + 1} terlalu padat untuk area grafik (y ${safe.top}–${GB}); kurangi bloknya.` : `Scene ${b.i + 1} is too dense for the graphics area (y ${safe.top}–${GB}); use fewer blocks.` });
-        return;
+        return bottom;
       }
       ops.length = ops0; elements.length = els0; risks.length = risks0; sfx.length = sfx0; b.graphics.length = g0;
       k = Math.max(0.55, Math.round(((maxBottom - top) / (bottom - top)) * k * 0.98 * 100) / 100);
@@ -499,7 +639,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   const voice: VoicePlacement[] = [];
   const footage: ComposeOk['footage'] = [];
   const bubbleOps: number[] = [];
-  let talkN = 0, clipIndex = base.tracks.video.length;
+  let talkN = 0, clipIndex = replaced ? 0 : base.tracks.video.length;
   let prevExplain: SceneBuild | null = null;
   for (const b of builds) {
     const s = b.s;
@@ -508,12 +648,15 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
       // the speech: one voice layer of the common source, trimmed to the cut, 2-frame fades at both ends
       if (audioSrc) { add('op:audio.addLayer', { assetId: audioSrc, atMs: b.startMs, volume: 1, role: 'voice', trimBeforeMs: cut.startMs, durationMs: b.lenMs, fadeInMs: fadeMs, fadeOutMs: fadeMs }); voice.push({ clipId: cut.id, text: cut.text, atMs: b.startMs, durationMs: b.lenMs, assetId: audioSrc, measured: true }); }
       if (s.role === 'talk') {
+        const lvT = REELS.zoomCycle[talkN % REELS.zoomCycle.length]!;
+        // QA 2026-11-28: the face MEASURED in this cut by the prep wins over any typed position (guesses kept landing off-centre)
+        const talkZoom = s.zoom ?? { from: lvT[0], to: lvT[1] }, face = b.cut?.face ?? s.face ?? th.face ?? REELS.focus;
         if (master) {
           // the punch-in travels with the insert (`zoom` of op:clip.insert = the Clip.zoom op:clip.setZoom writes): the clip has no id yet
-          const lv = REELS.zoomCycle[talkN % REELS.zoomCycle.length]!;
-          const z = s.zoom ?? { from: lv[0], to: lv[1] };
+          const z = talkZoom;
           const pops = (s.pops ?? []).map((p) => { const t = say(b, p.say); if (t === null) risks.push({ code: 'say-not-found', severity: 'info', message: id ? `Adegan ${b.i + 1}: "${p.say}" tidak terdengar; tanpa zoom kejut.` : `Scene ${b.i + 1}: "${p.say}" is not heard; no zoom pop.` }); return t === null ? null : { atMs: t, amount: p.amount ?? REELS.popAmount, durationMs: Number(REELS.popMs) }; }).filter((p): p is { atMs: number; amount: number; durationMs: number } => p !== null);
-          add('op:clip.insert', { assetId: master, trimBeforeMs: cut.startMs, durationMs: b.lenMs, volume: 0, muted: true, objectFit: 'cover', zoom: { from: z.from, to: z.to, ...(pops.length ? { pops } : {}) } }, { kind: 'sequence' });
+          for (const p of pops) playSfx(b, 'whoosh', p.atMs, 'zoom pop');                // QA 2026-11-28 ("SFX di setiap motion"): the punch-in has its sound too
+          add('op:clip.insert', { assetId: master, trimBeforeMs: cut.startMs, durationMs: b.lenMs, volume: 0, muted: true, objectFit: 'cover', transform: talkFraming(face, z), zoom: { from: z.from, to: z.to, ...(pops.length ? { pops } : {}) } }, { kind: 'sequence' });
           footage.push({ scene: b.i, assetId: master, hasAudio: false, volume: 0 });
         } else add('op:scene.add', { durationMs: b.lenMs, background: 'preset:background.solid', backgroundParams: { colourA: bg } }, { kind: 'sequence' });
         clipIndex++; talkN++;
@@ -524,8 +667,11 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         const bottomKinds = blocks.filter((x) => x.kind === 'typing-box'), chips = blocks.filter((x) => x.kind === 'chip'), topKinds = blocks.filter((x) => x.kind !== 'typing-box' && x.kind !== 'chip' && !CUTAWAY_KINDS.includes(x.kind));
         let topY = safe.top + 20;
         if (s.heading ?? s.headline) { const hb = talkHeading(b, textOf(s.heading ?? s.headline)!, topY, 0); topY = hb.y1 + 28; }
-        if (topKinds.length) flowFitted(b, topKinds, topY, Math.min(GB, f.h * 0.42));
-        if (chips.length) flowFitted(b, chips, topY, bottomKinds.length ? GB - 230 - 40 : GB);
+        // QA 2026-11-28 (Reels 58: "text menutupi mulut"): the talk clip is framed on the face (talkFraming), so the face fills about
+        // y faceY ± 0.15 of the frame; chips and other top blocks live in the wall ABOVE the head (safe top … faceTopU), never on the mouth
+        const faceTopU = Math.round(Math.max(0.2, talkFaceY(face, talkZoom) - REELS.talkFrame.headRoom) * f.h);
+        if (topKinds.length) topY = (flowFitted(b, topKinds, topY, faceTopU) ?? topY) + 20;
+        if (chips.length) flowFitted(b, chips, topY, faceTopU);
         if (bottomKinds.length) flowFitted(b, bottomKinds, GB - 230 - 20, GB);
         if (cutaways.length) cutawayOps(b, cutaways);                                 // added last: in front of the chips / heading
         prevExplain = null;
@@ -534,7 +680,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         // slowly 1.00 → 1.05 with a +0.05 snap on each key number (stat / bars blocks, on their spoken word)
         const snaps = (s.blocks ?? []).filter((x) => x.kind === 'stat' || x.kind === 'bars').map((x, k) => anchorRel(b, x.at, x.fallbackMs ?? k * REELS.blockStepMs, 'key number'))
           .map((atMs) => ({ atMs, amount: REELS.graphicSnap, durationMs: REELS.popMs }));
-        add('op:scene.add', { durationMs: b.lenMs, background: 'preset:background.solid', backgroundParams: { colourA: bg },
+        add('op:scene.add', { durationMs: b.lenMs, ...DESIGNED_BG(bg, c.accent2),
           graphicsZoom: { from: REELS.graphicPushIn[0], to: REELS.graphicPushIn[1], ...(snaps.length ? { pops: snaps } : {}) } }, { kind: 'sequence' });
         clipIndex++;
         playSfx(b, 'whoosh', 0, 'scene start', Infinity);
@@ -553,7 +699,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
           if (b.lenMs - cursor >= 300) gaps.push([cursor, b.lenMs]);
           for (const [g0, g1] of gaps) {
             bubbleOps.push(add('op:overlay.addVideo', { assetId: master, atMs: b.startMs + g0, durationMs: g1 - g0, trimBeforeMs: cut.startMs + g0, muted: true, shape: 'circle', size, position: { x: 0, y: round1(top + size / 2 - f.h / 2) },
-              ring: { colour: (bb.ringColour ?? REELS.ringColour).toUpperCase(), widthU: bb.ringWidthU ?? REELS.ringWidthU }, focus: bb.focus ?? { ...REELS.focus },
+              ring: { colour: (bb.ringColour ?? REELS.ringColour).toUpperCase(), widthU: bb.ringWidthU ?? REELS.ringWidthU }, focus: bubbleFocus(cut.face ? { x: cut.face.x, y: cut.face.y, zoom: bb.focus?.zoom ?? REELS.focus.zoom } : bb.focus ?? ((s.face ?? th.face) ? { x: (s.face ?? th.face)!.x, y: (s.face ?? th.face)!.y, zoom: REELS.focus.zoom } : { ...REELS.focus }), masterFacts),
               motion: entrance ? motion('preset:motion.scale-in', 450, { fromScale: 0.6 }) : { presetId: 'preset:motion.none' } }));
             entrance = false;
           }
@@ -561,15 +707,15 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
         const heading = textOf(s.heading ?? s.headline);
         flowFitted(b, (s.blocks ?? []).filter((x) => !CUTAWAY_KINDS.includes(x.kind)), safe.top + 20, GB, (k) => {
           if (!heading) return safe.top + 20;
-          const bx = text(b, heading, { size: Math.round(84 * k), weight: 800, colour: c.text }, X0, safe.top + 20, W, 0, motion('preset:motion.word-stagger', 500, { staggerFrames: 3 }), 'heading');
+          const bx = text(b, heading, { size: Math.round(84 * k), weight: 800, colour: onBg }, X0, safe.top + 20, W, 0, motion('preset:motion.word-stagger', 500, { staggerFrames: 3 }), 'heading');
           return bx.y1 + Math.round(36 * k);
-        });
+        }, true);
         if (s.source) sourceTag(b, textOf(s.source)!);
         if (cutaways.length) cutawayOps(b, cutaways);                                 // in front of the graphics
         prevExplain = b;
       }
     } else {
-      add('op:scene.add', { durationMs: b.lenMs, background: 'preset:background.solid', backgroundParams: { colourA: bg } }, { kind: 'sequence' });
+      add('op:scene.add', { durationMs: b.lenMs, ...DESIGNED_BG(bg, c.accent2) }, { kind: 'sequence' });
       clipIndex++;
       if (s.role === 'hold') {
         // the previous explain graphics stay on screen (the bubble ends with its cut: the speaker is silent)
@@ -591,7 +737,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
           const k = add('op:overlay.addImage', { assetId: img.id, atMs: b.startMs, durationMs: b.lenMs, position: { x: 0, y: round1(top + imgH / 2 - f.h / 2) }, size: Math.round(imgW), objectFit: 'contain', motion: motion('preset:motion.fade-in', toMs(8)) });   // no scale: the poster (QR) is readable from its first frame
           elements.push({ key: `${b.i}:poster:${k}`, scene: b.i, kind: 'image', box: { x0: (f.w - imgW) / 2, y0: top, x1: (f.w + imgW) / 2, y1: top + imgH }, fromMs: b.startMs, toMs: b.endMs, hasEntrance: true });
         } else risks.push({ code: 'poster-missing', severity: 'warn', message: id ? `Adegan ${b.i + 1} (poster): gambar ${s.imageAssetId ?? '(kosong)'} tidak ada di proyek; hanya pegangan yang tampil.` : `Scene ${b.i + 1} (poster): image ${s.imageAssetId ?? '(none)'} is not in the project; only the handle is shown.` });
-        if (handle) text(b, handle, { size: 40, weight: 700, colour: c.text, align: 'center' }, X0, img ? top + imgH + gapH : f.h / 2 - 40, W, 200, rise(450, 30), 'handle', undefined, false);
+        if (handle) text(b, handle, { size: 40, weight: 700, colour: onBg, align: 'center' }, X0, img ? top + imgH + gapH : f.h / 2 - 40, W, 200, rise(450, 30), 'handle', undefined, false);
         continue;
       }
       // card: a silent drawn card (heading, blocks, an honesty tag)
@@ -599,7 +745,7 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
       const blocks = s.blocks ?? [];
       flowFitted(b, blocks, safe.top + 120, GB - (tagText ? 100 : 0), (k) => {
         if (!heading) return safe.top + 120;
-        const bx = text(b, heading, { size: Math.round(72 * k), weight: 800, colour: c.text }, X0, safe.top + 120, W, 0, motion('preset:motion.word-stagger', 450, { staggerFrames: 3 }), 'heading');
+        const bx = text(b, heading, { size: Math.round(72 * k), weight: 800, colour: onBg }, X0, safe.top + 120, W, 0, motion('preset:motion.word-stagger', 450, { staggerFrames: 3 }), 'heading');
         return bx.y1 + Math.round(32 * k);
       });
       if (tagText) {
@@ -616,7 +762,8 @@ export function composeReels(spec: VideoSpecT, ctx: ComposeContext, fixes: strin
   let captionPages = 0;
   if (capCfg && builds.some((b) => b.speech && b.words.length)) {
     const pages: CaptionPageT[] = [];
-    for (const b of builds) if (b.speech && b.cut) pages.push(...captionPagesFromWords(b.words, { shiftMs: b.startMs - b.cut.startMs, fromMs: b.startMs, toMs: b.endMs, maxWords: capCfg.maxWords ?? REELS.captionMaxWords }));
+    const fixesC = (typeof spec.captions === 'object' && spec.captions.corrections) || [];
+    for (const b of builds) if (b.speech && b.cut) pages.push(...captionPagesFromWords(correctCaptionWords(b.words, fixesC), { shiftMs: b.startMs - b.cut.startMs, fromMs: b.startMs, toMs: b.endMs, maxWords: capCfg.maxWords ?? REELS.captionMaxWords }));
     captionPages = pages.length;
     const fontU = capCfg.fontSizeU ?? REELS.captionFontU;
     const wantParams: Record<string, unknown> = { position: 'bottom', fontSize: Math.max(34, Math.min(140, fontU)), keywords: capCfg.keywords ?? [], yU: capCfg.yU ?? REELS.captionYU, fontSizeU: fontU, fontFamily: headingFont, weight: 800, maxWordsPerPage: capCfg.maxWords ?? REELS.captionMaxWords };

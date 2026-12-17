@@ -429,9 +429,18 @@ function FatalOverlay() {
 
 /** The first load failed. Inside the Shell: plain copy and Retry (the Shell keeps the Service running and pushes a new
  *  endpoint after a restart, which reboots the Editor by itself). In a plain browser (development): how to point it at a Service. */
+/** Reels 59 QA: after an update the Service answered 4 s after the first paint, but this page waited for a click and spoke English
+ *  in an Indonesian install. Inside the Shell it now retries by itself and uses the last language the Editor showed. */
+export const NOSERVICE_RETRY_MS = 5000;
 function NoService() {
-  const { t } = useStore();
+  const { state, t: tSettings } = useStore();
+  const t = (key: string) => (state.settings ? tSettings(key) : translate(startupLang(), key));
   const inShell = typeof window !== 'undefined' && window.expertmotion !== undefined;
+  useEffect(() => {
+    if (!inShell) return;
+    const id = setTimeout(() => window.location.reload(), NOSERVICE_RETRY_MS);
+    return () => clearTimeout(id);
+  }, [inShell]);
   return (
     <div className="flex h-full items-center justify-center p-8">
       <div data-el="sys.offline" className="max-w-[520px] rounded-[12px] border border-em-line bg-em-panel p-6">
@@ -439,7 +448,8 @@ function NoService() {
         {inShell ? (
           <>
             <p className="mb-4 text-em-text-2">{t('ui.sys.noservice.shell')}</p>
-            <div className="flex justify-end">
+            <div className="flex items-center justify-end gap-3">
+              <span data-el="sys.offline.auto" className="text-[12px] text-em-text-2">{t('ui.sys.noservice.auto')}</span>
               <Button variant="primary" onClick={() => window.location.reload()}>{t('ui.sys.offline.retry')}</Button>
             </div>
           </>

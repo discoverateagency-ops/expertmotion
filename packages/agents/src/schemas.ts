@@ -2,6 +2,8 @@
 import { z } from 'zod';
 import { ElementRef, Operation } from '@expertmotion/composition-model';
 
+/** Longest Diskusi reply kept (characters). */
+export const BRAINSTORM_REPLY_MAX_CHARS = 16_000;
 export const PresetIdRe = /^preset:[a-z]+\.[a-z0-9-]+$/;
 export const INTENT_CATEGORIES = ['transition', 'caption', 'background', 'motion', 'shape', 'easing', 'effect', 'audio', 'text', 'layout', 'output', 'asset', 'generate'] as const;
 export type IntentCategory = (typeof INTENT_CATEGORIES)[number];
@@ -40,7 +42,9 @@ export const Risk = z.object({ code: z.string(), message: z.string(), severity: 
 export const Usage = z.object({ model: z.string(), inputTokens: z.number(), outputTokens: z.number(), costUsd: z.number().nullable(), approximate: z.boolean(), cacheReadTokens: z.number().optional(), cacheWriteTokens: z.number().optional() });
 export const EditPlan = z.object({
   id: z.string(), projectId: z.string(), baseVersion: z.string(),
-  origin: z.enum(['compile', 'editor-agent']),
+  // ADR-044: `external` = written by an assistant connected over MCP (Claude); `client` names it on the Plan Card.
+  origin: z.enum(['compile', 'editor-agent', 'external']),
+  client: z.string().max(60).optional(),
   goal: z.string().max(300),
   steps: z.array(PlanStep).max(40),            // §3 says min(1); a zero-step plan is allowed only as a needs-input reply (SYSTEM_PROMPT P-2 rule 6), checked in validatePlan
   touchesLockedKeys: z.array(z.string()).default([]),
@@ -103,7 +107,8 @@ export const ProposedIntent = z.object({
 export type ProposedIntentT = z.infer<typeof ProposedIntent>;
 /** Brainstorming Agent reply (AGENT_DESIGN §2.1 / SYSTEM_PROMPT P-1). */
 export const BrainstormTurn = z.object({
-  reply: z.string().max(4000),
+  // Reels 59 QA: a PRD-first reply (7 sections, fact-check + cut tables) is 8–10k characters; 4000 cut it silently mid-table.
+  reply: z.string().max(BRAINSTORM_REPLY_MAX_CHARS),
   questions: z.array(z.string()).max(2).optional(),
   proposedIntents: z.array(ProposedIntent).max(12).optional(),
   suggestedNextStep: z.enum(['send-to-editor', 'import-assets', 'none']).optional(),

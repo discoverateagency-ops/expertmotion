@@ -35,7 +35,7 @@ describe('Providers screen flow (R-101…R-103, FR-111…FR-119)', () => {
 
   it('R-103 lists providers with terms, key shape and P0 gating; disabled ones answer EM-9004 (FR-111)', async () => {
     const k = await body<{ items: Array<{ provider: string; enabled: boolean; priority: string; termsUrl: string | null; keyPattern: string | null }> }>(await s.api('/providers/kinds'));
-    expect(k.items.map((i) => [i.provider, i.enabled, i.priority])).toEqual([['openrouter', true, 'P0'], ['openai', false, 'P1'], ['anthropic', false, 'P1'], ['google', false, 'P1'], ['custom', false, 'P2']]);
+    expect(k.items.map((i) => [i.provider, i.enabled, i.priority])).toEqual([['openrouter', true, 'P0'], ['openai', false, 'P1'], ['anthropic', false, 'P1'], ['google', false, 'P1'], ['meta', false, 'P1'], ['custom', false, 'P2']]);
     expect(new RegExp(k.items[0]!.keyPattern!).test(KEY_A)).toBe(true);
     expect(k.items[0]!.termsUrl).toMatch(/^https:\/\//);
     const add = await s.api('/providers/connections', { method: 'POST', json: { provider: 'openai', label: 'x', secret: 'sk-test-openai-key-123456789' } });

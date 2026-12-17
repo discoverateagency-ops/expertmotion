@@ -6,7 +6,7 @@
 // autoFixOps). No LLM, no randomness, no invented figures: numbers and sources are rendered only when the spec contains them.
 import { getPreset, validateParams } from '@expertmotion/catalogue';
 import { applyOperations, autoFixOps, textWidthEm, deriveFrameTiming, framesOf, frameInUnits, qualityCheck, qualityChecklist, safeAreaU, textGeometry, type AssetFacts, type BoxU, type CompositionModelT, type OperationT, type QualityIssue, type Ratio, type TextLayerT, type Tier } from '@expertmotion/composition-model';
-import { normalizeVideoSpec, VideoSpec, type SceneRole, type SfxKind, type SpecAnchorT, type SpecBarT, type SpecEasingT, type SpecSceneT, type SpecStatT, type SpecTextT, type VideoSpecT } from './auto-motion-spec.js';
+import { ICON_NAMES, normalizeVideoSpec, VideoSpec, type SceneRole, type SfxKind, type SpecAnchorT, type SpecBarT, type SpecEasingT, type SpecSceneT, type SpecStatT, type SpecTextT, type VideoSpecT } from './auto-motion-spec.js';
 
 import { findSaid, footageClipArgs, footageSceneMs, footageWindow, isFootageRole, pipBox, splitSide, type FootageWindow } from './auto-motion-footage.js';
 import { ANNOTATION_RED, annotationMark, aspectOf, chipBox, chipColours, PHONE_RADIUS_U, PICTURE_RADIUS_U, pictureBoxes, unionBox } from './auto-motion-image.js';
@@ -116,7 +116,37 @@ export function composeScenes(raw: unknown, ctx: ComposeContext): ComposeResult 
     const list = parsed.error.issues.slice(0, 6).map((i) => `${i.path.join('.') || '(root)'}: ${i.message}`).join('; ');
     return { ok: false, fixes: n.fixes, problem: `scene.compose args are not a valid VideoSpec: ${list}.` };
   }
+  if (parsed.data.talkingHead) {
+    const problem = reelsVisualProblem(parsed.data);
+    if (problem) return { ok: false, fixes: n.fixes, problem };
+  }
   return compose(parsed.data, ctx, n.fixes);
+}
+
+/** Block kinds that put a picture on screen (not just words). */
+const VISUAL_BLOCKS = new Set(['icon', 'rows', 'bars', 'stat', 'browser-card', 'day-strip', 'image', 'video', 'beat', 'typing-box']);
+/** Minimum visual elements of an explain scene (Reels 59 QA: a text-only plan was rated "anak kecil di CapCut lebih bagus"). */
+export const MIN_EXPLAIN_VISUALS = 2;
+/**
+ * Reels 59 QA (2026-11-27): the Editor composed every explain scene from a heading and text chips only, on a plain background.
+ * A talking-head VideoSpec is sent back for correction when an explain scene has fewer than MIN_EXPLAIN_VISUALS visual elements
+ * (a visual block, or a chip / tag with an icon) or the hook has no chip / tag stamp on a spoken word. null = fine.
+ */
+export function reelsVisualProblem(spec: VideoSpecT): string | null {
+  const scenes = spec.scenes ?? [];
+  // weight: a list / bar chart counts its items, a big stat / card / picture fills a panel (2), an icon / beat / icon chip counts 1
+  const weight = (b: { kind: string; icon?: string | undefined; rows?: readonly unknown[] | undefined; bars?: readonly unknown[] | undefined; strip?: readonly unknown[] | undefined }): number =>
+    b.kind === 'rows' ? (b.rows?.length ?? 1) : b.kind === 'bars' ? (b.bars?.length ?? 1) : b.kind === 'day-strip' ? Math.max(2, b.strip?.length ?? 2)
+      : ['stat', 'browser-card', 'image', 'video'].includes(b.kind) ? 2 : VISUAL_BLOCKS.has(b.kind) || ((b.kind === 'chip' || b.kind === 'tag') && !!b.icon) ? 1 : 0;
+  const visuals = (blocks: ReadonlyArray<Parameters<typeof weight>[0]> | undefined) => (blocks ?? []).reduce((n, b) => n + weight(b), 0);
+  const thin = scenes.flatMap((s, i) => (s.role === 'explain' && visuals(s.blocks) < MIN_EXPLAIN_VISUALS ? [i + 1] : []));
+  const hook = scenes.find((s) => s.role === 'talk');
+  const bareHook = !!hook && !(hook.blocks ?? []).some((b) => b.kind === 'chip' || b.kind === 'tag' || VISUAL_BLOCKS.has(b.kind));
+  if (!thin.length && !bareHook) return null;
+  const parts: string[] = [];
+  if (thin.length) parts.push(`explain scene(s) ${thin.join(', ')} have fewer than ${MIN_EXPLAIN_VISUALS} visual elements; give EVERY explain scene an illustrated panel: at least ${MIN_EXPLAIN_VISUALS} blocks of kind icon / rows / bars / stat / browser-card / beat (or chips with an icon), each landing on the word that names it with at {say: "…"} (e.g. {kind: "icon", icon: "dam", text: "Bendungan", at: {say: "bendungan"}}). Icons: ${ICON_NAMES.join(', ')}`);
+  if (bareHook) parts.push('the hook (first talk scene) has no stamp: add 2–3 chip / tag blocks that pop on its key spoken words (e.g. {kind: "tag", text: "⚠ AI × FASILITAS PUBLIK", tone: "warn", at: {say: "fasilitas"}})');
+  return `The video would be text-only, which is below the channel's Reels quality: ${parts.join('; ')}. Keep the rest of the plan.`;
 }
 
 function compose(spec: VideoSpecT, ctx: ComposeContext, fixes: string[]): ComposeOk {

@@ -8,7 +8,7 @@ import { createRoot, type Root } from 'react-dom/client';
 import { Thumbnail } from '@remotion/player';
 import { applyOperations, createEmptyModel, type CompositionModelT, type OperationT } from '@expertmotion/composition-model';
 import { getPreset, listPresets } from '@expertmotion/catalogue';
-import { ExpertmotionTimeline, EMPTY_INPUT, clipZoomScale, focusTransform, gainMultiplier, captionKeywordColour, captionChunk, ICON_IDS, missingImplementations, NOT_IMPLEMENTED, typedChars, toneColours, tokensFor, fitRun, fontStack, symbolRuns, TEXT_FLOORS_U, type EngineInputProps } from '../src/index.js';
+import { ExpertmotionTimeline, EMPTY_INPUT, clipZoomScale, focusTransform, focusLayout, gainMultiplier, captionKeywordColour, captionChunk, ICON_IDS, missingImplementations, NOT_IMPLEMENTED, typedChars, toneColours, tokensFor, fitRun, fontStack, symbolRuns, TEXT_FLOORS_U, type EngineInputProps } from '../src/index.js';
 
 (globalThis as Record<string, unknown>)['IS_REACT_ACT_ENVIRONMENT'] = true;
 let root: Root | null = null;
@@ -106,7 +106,9 @@ describe('ExpertmotionTimeline renders the ADR-039 pieces (preview = render)', (
     const video = bubble!.querySelector<HTMLVideoElement>('video');
     expect(video).not.toBeNull();
     expect(video!.muted).toBe(true);
-    expect(video!.style.transform).toBe('scale(0.62) translate(0px, 83.2px)');
+    // QA 2026-11-28: the video is laid out at its cover size with the focus row at the box centre (focusLayout); zoom < 1 → 1
+    expect(video!.style.position).toBe('absolute'); expect(video!.style.height).toBe('462.222px');
+    expect(parseFloat(video!.style.top)).toBeCloseTo(130 - 0.32 * 462.222, 1); expect(video!.style.transform).toBe('');
   });
   it('rect bubble: radius in u, no ring, no transform without focus', () => {
     const m = scene([{ op: 'op:overlay.addVideo', args: { assetId: 'cam', atMs: 0, durationMs: 3000, size: 400, radius: 32, motion: { presetId: 'preset:motion.none' } } }]);
@@ -160,7 +162,7 @@ describe('ExpertmotionTimeline renders the ADR-039 pieces (preview = render)', (
     }
     const iconEnum = (getPreset('preset:shape.icon')!.defaults as Record<string, unknown>)['icon'];
     expect(ICON_IDS).toContain(iconEnum);
-    expect(ICON_IDS.length).toBe(20);
+    expect(ICON_IDS.length).toBe(64);   // 20 energy pictograms + 44 general ones (Reels 59 QA)
   });
   it('catalogue coverage stays complete and the new presets are P1 / data-only', () => {
     expect(missingImplementations().sort()).toEqual(Object.keys(NOT_IMPLEMENTED).sort());
@@ -270,5 +272,18 @@ describe('build kit S12: the scene graphics push-in renders as one scale on ever
     expect(scaled.length).toBeGreaterThanOrEqual(1);
     expect(scaled.some((d) => d.textContent?.includes('PUSH-IN'))).toBe(true);
     expect(scaled.some((d) => d.querySelector('video'))).toBe(false);
+  });
+});
+describe('focusLayout (QA 2026-11-28: no empty band in the face bubble)', () => {
+  it('lays the video out at its cover size, puts the focus at the box centre, clamps so the box stays covered, zooms about the centre', () => {
+    expect(focusLayout(undefined, 260, 260, 1080, 1920)).toBeNull();
+    expect(focusLayout({ x: 0.5, y: 0.5, zoom: 1 }, 260, 260)).toBeNull();                       // no asset size: the caller falls back
+    const l = focusLayout({ x: 0.47, y: 0.31, zoom: 1.6 }, 260, 260, 1080, 1920)!;
+    expect(l).toMatchObject({ position: 'absolute', width: 260, height: 462.222 });
+    expect(l.left).toBe(0);                                                                      // x 0.47 would uncover the right edge: clamped
+    expect(l.top).toBeCloseTo(130 - 0.31 * 462.222, 1);                                          // the face row sits at the box centre
+    expect(Number(l.top)).toBeLessThanOrEqual(0); expect(Number(l.top) + 462.222).toBeGreaterThanOrEqual(260);
+    expect(l.transform).toBe('scale(1.6)');
+    expect(focusLayout({ x: 0.5, y: 0.02, zoom: 1.4 }, 260, 260, 1080, 1920)!.top).toBe(0);        // a point at the very top: the picture's top edge stays at the box top
   });
 });

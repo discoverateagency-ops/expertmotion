@@ -10,6 +10,10 @@ const OPENROUTER = 'https://openrouter.ai/api/v1';
 const OPENAI = 'https://api.openai.com/v1';
 const ANTHROPIC = 'https://api.anthropic.com/v1';
 const GEMINI = 'https://generativelanguage.googleapis.com/v1beta';
+/** Meta Model API (dev.meta.ai/docs, read 2026-11-26): OpenAI Chat Completions compatible, Bearer `LLM_<id>_<secret>` keys. */
+const META = 'https://api.meta.ai/v1';
+/** Reasoning depth sent with every Meta chat call (the API default is "max" on Muse Wonder / Ember, see the openai/meta adapter). */
+export const META_REASONING_EFFORT = 'high';
 const MAX_BODY = 8 * 1024 * 1024;                     // SEC-084: the egress module aborts larger bodies while streaming (4 MB; lists 8 MB)
 export const VALIDATE_TIMEOUT_MS = 15_000;
 export const DEFAULT_CALL_TIMEOUT_MS = 120_000;
@@ -53,6 +57,7 @@ export async function validateKey(p: ProviderKindT, key: string, fetchFn: typeof
     case 'openai': await getJson(fetchFn, `${OPENAI}/models`, authHeaders(p, key)); return;
     case 'anthropic': await getJson(fetchFn, `${ANTHROPIC}/models?limit=1`, authHeaders(p, key)); return;
     case 'google': await getJson(fetchFn, `${GEMINI}/models?pageSize=1`, authHeaders(p, key)); return;
+    case 'meta': await getJson(fetchFn, `${META}/models`, authHeaders(p, key)); return;
     default: notYet(p);
   }
 }
@@ -137,9 +142,40 @@ export async function listModels(p: ProviderKindT, key: string, fetchFn: typeof 
         return [{ modelId: id, label: str(m.displayName, id), ...UNREPORTED, contextLength: ctxLen === null ? null : Math.trunc(ctxLen) }];
       });
     });
+    case 'meta': return wrap(async () => {
+      // GET /v1/models → {object:'list', data:[{id, object:'model', created, owned_by}]}: ids only, no capability facts. Only the
+      // chat models are listed (image / voice / segmentation models cannot answer the agents). Facts of the documented models come
+      // from META_MODEL_FACTS (dev.meta.ai pricing + model pages); an undocumented id keeps unknowns (FR-114).
+      const j = await getJson(fetchFn, `${META}/models`, authHeaders(p, key), { timeoutMs: 30_000 }) as { data?: Array<{ id?: unknown; created?: unknown }> };
+      if (!Array.isArray(j?.data)) throw new Error('bad shape');
+      return j.data.flatMap((m) => {
+        const id = str(m.id);
+        if (!/^muse-(spark|wonder|ember)\b/i.test(id)) return [];
+        const created = num(m.created);
+        return [{ modelId: id, label: metaLabel(id), ...metaFacts(id), ...(created !== null ? { created: Math.trunc(created) } : {}) }];
+      });
+    });
     default: return notYet(p);
   }
 }
+
+/** Documented facts of the Meta chat models (dev.meta.ai/docs/pricing-rate-limits, read 2026-11-26; USD per million tokens).
+ *  All are reasoning models with function tools, json_schema output, image input and a 1,048,576-token context. */
+const META_PRICES: Record<string, { input: number; output: number }> = {
+  'muse-spark-1.1': { input: 1.25, output: 4.25 }, 'muse-spark-1.2': { input: 1.25, output: 4.25 }, 'muse-spark-1.3': { input: 1.25, output: 4.25 },
+  'muse-spark-1.2-contributor': { input: 0.10, output: 0.20 }, 'muse-spark-1.3-contributor': { input: 0.10, output: 0.20 },
+  'muse-wonder-1.0': { input: 4.00, output: 20.00 }, 'muse-ember-1.0': { input: 0.10, output: 0.50 },
+};
+export function metaFacts(id: string): Omit<CapabilityRowT, 'modelId' | 'label' | 'created'> {
+  const price = META_PRICES[id];
+  if (!price) return { ...UNREPORTED, contextLength: null };
+  return { contextLength: 1_048_576, toolCalling: true, structuredOutput: true, streaming: true, imageInput: true, pricePerMInput: price.input, pricePerMOutput: price.output };
+}
+/** `muse-spark-1.3-contributor` → "Muse Spark 1.3 (contributor)". */
+export const metaLabel = (id: string): string => {
+  const m = /^muse-([a-z]+)-([\d.]+)(-contributor)?$/i.exec(id);
+  return m ? `Muse ${m[1]![0]!.toUpperCase()}${m[1]!.slice(1)} ${m[2]}${m[3] ? ' (contributor)' : ''}` : id;
+};
 
 const usageOf = (model: string, inputTokens: unknown, outputTokens: unknown, cache?: { read?: unknown; write?: unknown }): ChatUsage => {
   const read = Math.max(0, Math.trunc(num(cache?.read) ?? 0)), write = Math.max(0, Math.trunc(num(cache?.write) ?? 0));
@@ -186,6 +222,9 @@ export const ANTHROPIC_MIN_MAX_TOKENS = 1024;
  * A model whose output limit is lower refuses it once (HTTP 400) and gets the caller's budget from then on.
  */
 export const STREAM_MIN_MAX_TOKENS = 16_000;
+/** Meta Muse: hidden reasoning (several thousand tokens at effort "high") counts toward max_completion_tokens; a PRD-sized answer
+ *  after it needs more room than the 16 000 floor (Reels 59 QA). The 1M-token context leaves ample space. */
+export const META_STREAM_MIN_MAX_TOKENS = 32_000;
 /** Models that refused sampling settings this session (`provider:model`); their requests omit temperature. */
 const NO_SAMPLING = new Set<string>();
 /** Models that refused the streamed output floor (their output limit is lower); their calls use the caller's budget. */
@@ -505,14 +544,21 @@ function rawChatProviderFor(p: ProviderKindT, key: string, model: string, fetchF
     }
   };
   switch (p) {
-    case 'openai': {
+    case 'openai': case 'meta': {
       // Chat Completions: reasoning models (o-series, GPT-5 family) take max_completion_tokens, which also counts reasoning tokens,
       // and reject temperature/top_p; other models keep the caller's temperature (retry-without on refusal).
-      const reasoning = OPENAI_REASONING.test(model);
-      const body = (req: ChatRequest, streamed: boolean) => (w: boolean, tools: boolean, floor: boolean) => ({ model, messages: openAiMessages(joinSystem(req.system), req.messages),
-        max_completion_tokens: Math.max(req.maxTokens, reasoning ? REASONING_MIN_MAX_TOKENS : 0, streamed && floor && reasoning ? STREAM_MIN_MAX_TOKENS : 0), ...(w && !reasoning ? temp(req.temperature, 2) : {}),
-        ...(tools ? { tools: req.tools!.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })), tool_choice: req.toolChoice ?? 'auto' } : {}),
-        ...(streamed ? { stream: true, stream_options: { include_usage: true } } : {}) });
+      // Meta Model API (dev.meta.ai/docs/protocols/chat-completions): the same protocol; every Muse model reasons (reasoning tokens
+      // count toward max_completion_tokens) and is tuned for the default temperature. tool_choice accepts only "auto" ("none" → 400),
+      // so "answer now, no further calls" is sent without the tools (the tool history in the thread stays valid).
+      const isMeta = p === 'meta'; const base = isMeta ? META : OPENAI;
+      const reasoning = isMeta || OPENAI_REASONING.test(model);
+      const body = (req: ChatRequest, streamed: boolean) => (w: boolean, tools0: boolean, floor: boolean) => { const tools = tools0 && !(isMeta && req.toolChoice === 'none'); return { model, messages: openAiMessages(joinSystem(req.system), req.messages),
+        max_completion_tokens: Math.max(req.maxTokens, reasoning ? REASONING_MIN_MAX_TOKENS : 0, streamed && floor && reasoning ? (isMeta ? META_STREAM_MIN_MAX_TOKENS : STREAM_MIN_MAX_TOKENS) : 0), ...(w && !reasoning ? temp(req.temperature, 2) : {}),
+        ...(tools ? { tools: req.tools!.map((t) => ({ type: 'function', function: { name: t.name, description: t.description, parameters: t.inputSchema } })), tool_choice: isMeta ? 'auto' : req.toolChoice ?? 'auto' } : {}),
+        // Meta: Wonder / Ember default to reasoning_effort "max", which thought silently for 280 s and spent a 16 000-token budget on
+        // reasoning alone (live run 2026-11-26, empty answer). "high" (Spark's default) answered the same prompt in 120 s.
+        ...(isMeta ? { reasoning_effort: META_REASONING_EFFORT } : {}),
+        ...(streamed ? { stream: true, stream_options: { include_usage: true } } : {}) }; };
       type Choice = { message?: { content?: unknown; tool_calls?: Array<{ id?: unknown; function?: { name?: unknown; arguments?: unknown } }> }; finish_reason?: unknown };
       const result = (c: Choice | undefined, u: { prompt_tokens?: unknown; completion_tokens?: unknown; completion_tokens_details?: { reasoning_tokens?: unknown } } | undefined): ChatResult => {
         if (c?.finish_reason === 'content_filter') throw new EmError('EM-4104', 'The provider declined to answer this request.');
@@ -521,11 +567,11 @@ function rawChatProviderFor(p: ProviderKindT, key: string, model: string, fetchF
         return { text: str(c?.message?.content), usage: usageOf(model, u?.prompt_tokens, u?.completion_tokens), finishReason: c?.finish_reason === 'length' ? 'length' : calls.length ? 'tool-calls' : String(c?.finish_reason ?? 'stop'),
           ...(rt !== null ? { reasoningTokens: rt } : {}), ...(calls.length ? { toolCalls: calls } : {}) };
       };
-      return { id: 'openai', model, nativeTools: !NO_TOOLS.has(key2), async complete(req) {
-        const j = await send(req, (b) => call(req, `${OPENAI}/chat/completions`, b), body(req, false)) as { choices?: Choice[]; usage?: Parameters<typeof result>[1] };
+      return { id: p, model, nativeTools: !NO_TOOLS.has(key2), async complete(req) {
+        const j = await send(req, (b) => call(req, `${base}/chat/completions`, b), body(req, false)) as { choices?: Choice[]; usage?: Parameters<typeof result>[1] };
         return result(j.choices?.[0], j.usage);
       }, async stream(req, onDelta) {
-        const res = await send(req, (b) => postStream(fetchFn, `${OPENAI}/chat/completions`, authHeaders(p, key), b, req), body(req, true));
+        const res = await send(req, (b) => postStream(fetchFn, `${base}/chat/completions`, authHeaders(p, key), b, req), body(req, true));
         if (isJsonAnswer(res)) { const j = JSON.parse(await res.text()) as { choices?: Choice[]; usage?: Parameters<typeof result>[1] }; const r = result(j.choices?.[0], j.usage); if (r.text) onDelta(r.text); return r; }
         let text = ''; let finish: unknown; let usage: Parameters<typeof result>[1]; const tc: Array<{ id: string; name: string; args: string }> = [];
         await readStream(res, (ev) => {

@@ -8,6 +8,8 @@
 /** Provider host → path prefix on the stub server. */
 export const STUB_PREFIX: Readonly<Record<string, string>> = {
   'openrouter.ai': 'openrouter', 'api.openai.com': 'openai', 'api.anthropic.com': 'anthropic', 'generativelanguage.googleapis.com': 'gemini',
+  // The Meta Model API speaks OpenAI Chat Completions, so the stub's OpenAI routes answer it.
+  'api.meta.ai': 'openai',
   // FR-216 / FR-217 research (dev only): the picture catalogues and a fake public news site for web.fetch / picture downloads.
   'api.openverse.org': 'openverse', 'commons.wikimedia.org': 'wikimedia', 'upload.wikimedia.org': 'wikimedia-upload', 'news.stub-research.test': 'web',
 };

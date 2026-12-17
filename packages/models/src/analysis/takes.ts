@@ -55,6 +55,12 @@ export interface GroupOptions {
   minCoverage?: number; fallbackCoverage?: number; minSim?: number;
   /** a take may span up to this many CONSECUTIVE phrases (4) whose gaps are ≤ `maxJoinGapMs` (700 — a breath inside a sentence; a restart pauses longer) */
   maxRun?: number; maxJoinGapMs?: number;
+  /**
+   * A longer pause (≤ `maxContinueGapMs`, 1500) is still joined when the earlier phrase CONTINUES the line: every line word it
+   * matches comes before every line word the run matches (Reels 59: "…oleh siapa saja," 0.98 s "risiko kejahatan siber melonjak
+   * tajam." was cut at the first half). A restart repeats the line's opening words, overlaps the run and is never joined.
+   */
+  maxContinueGapMs?: number;
   /** an earlier phrase that mostly belongs to another line / an ad-lib may still open a take when it is short (< 1500 ms: a word lost to the previous piece) and adds coverage */
   shortLeadMs?: number;
   phrases?: readonly Phrase[];
@@ -98,6 +104,7 @@ const spanOf = (words: ReadonlyArray<readonly TimedWord[]>, i: number, j: number
  */
 export function groupTakes(lines: ReadonlyArray<string | ScriptLine>, phraseWords: ReadonlyArray<readonly TimedWord[]>, o: GroupOptions = {}): TakeGroup[] {
   const minCov = o.minCoverage ?? 0.8, fallback = o.fallbackCoverage ?? 0.6, minSim = o.minSim ?? 0.5, maxRun = o.maxRun ?? 4, maxGap = o.maxJoinGapMs ?? 700, shortLead = o.shortLeadMs ?? 1500;
+  const maxContGap = o.maxContinueGapMs ?? 1500;
   const scriptLines = toScriptLines(lines);
   const texts = phraseWords.map((ws) => ws.map((w) => w.text));
   const P = phraseWords.length;
@@ -115,7 +122,8 @@ export function groupTakes(lines: ReadonlyArray<string | ScriptLine>, phraseWord
           const here = spanOf(phraseWords, i, i, o.phrases);
           const gap = spanOf(phraseWords, i + 1, i + 1, o.phrases).startMs - here.endMs;
           // a phrase that mostly belongs elsewhere opens the take only when it is short (a word lost to the previous piece), never a long ad-lib
-          if (gap > maxGap || (own[i]! < 0.5 && here.endMs - here.startMs >= shortLead)) break;
+          if (gap > maxGap && !(gap <= maxContGap && continuesLine(lw, texts[i]!, run, minSim))) break;
+          if (own[i]! < 0.5 && here.endMs - here.startMs >= shortLead) break;
         }
         run = [...texts[i]!, ...run];
         const map = matchedMap(lw, run, minSim); const m = map.filter((v) => v >= 0).length;
@@ -135,6 +143,12 @@ export function groupTakes(lines: ReadonlyArray<string | ScriptLine>, phraseWord
   });
 }
 const round3 = (v: number): number => Math.round(v * 1000) / 1000;
+/** The earlier phrase continues the line before the run: its matched line words all precede the run's matched line words. */
+export function continuesLine(line: readonly string[], earlier: readonly string[], run: readonly string[], minSim = 0.5): boolean {
+  const idx = (words: readonly string[]) => matchedMap(line, words, minSim).flatMap((j, i) => (j >= 0 ? [i] : []));
+  const a = idx(earlier), b = idx(run);
+  return a.length > 0 && b.length > 0 && Math.max(...a) < Math.min(...b);
+}
 
 /** Share of a phrase's words that belong to some line (best line), for the false-start / ad-lib decision. */
 export function phraseMatchRatio(words: readonly string[], lines: readonly ScriptLine[], minSim = 0.5): number {
@@ -181,6 +195,8 @@ export function snapHeardWord(w: TimedWord, vocabulary: readonly string[], o: { 
   const v = snapToVocabulary(w.text, vocabulary, sure ? (o.sureMinSim ?? 0.8) : (o.minSim ?? 0.6));
   return v && v !== w.text ? { ...w, text: v } : w;
 }
+/** An unheard script word needs at least this much time between its heard neighbours to stay in the captions. */
+export const SQUEEZED_MS_PER_WORD = 90;
 export interface AlignedCutWords { words: TimedWord[]; text: string; extras: number; droppedLeading: TimedWord[]; droppedTrailing: TimedWord[]; matched: number }
 /**
  * The viewer reads the SCRIPT, timed by what was heard (QA 2026-10-31 run 3: raw recognition "ke tenang kayu yang nuklir",
@@ -217,18 +233,21 @@ export function alignCutWords(spoken: readonly TimedWord[], line: string, o: { s
       out.push({ text, fromMs: -1, toMs: -1, timed: false });
     }
   });
-  // interpolate the unheard script words between their timed neighbours
+  // interpolate the unheard script words between their timed neighbours. Reels 59 QA: a script word between two heard words that
+  // leaves no room (< SQUEEZED_MS_PER_WORD each) was not said ("berhasil dibobol" spoken as "dibobol"); it leaves the captions.
+  const squeezed = new Set<number>();
   let i = 0;
   while (i < out.length) {
     if (out[i]!.timed) { i++; continue; }
     let j = i; while (j < out.length && !out[j]!.timed) j++;
     const left = i > 0 ? out[i - 1]!.toMs : span.fromMs, right = j < out.length ? out[j]!.fromMs : Math.max(span.toMs, left);
+    if (i > 0 && j < out.length && right - left < SQUEEZED_MS_PER_WORD * (j - i)) for (let k = i; k < j; k++) squeezed.add(k);
     const run = proportionalTimes(out.slice(i, j).map((w) => w.text), left, Math.max(left, right));
-    for (let k = i; k < j; k++) out[k] = { text: run[k - i]!.text, fromMs: run[k - i]!.fromMs, toMs: run[k - i]!.toMs, timed: true };
+    for (let k = i; k < j; k++) out[k] = { text: run[k - i]!.text, fromMs: run[k - i]!.fromMs, toMs: run[k - i]!.toMs, unheard: true, timed: true };
     i = j;
   }
   for (let k = 1; k < out.length; k++) { if (out[k]!.fromMs < out[k - 1]!.toMs) out[k]!.fromMs = out[k - 1]!.toMs; if (out[k]!.toMs < out[k]!.fromMs) out[k]!.toMs = out[k]!.fromMs; }
-  const words: TimedWord[] = out.map(({ timed: _t, ...w }) => { void _t; return w; });
+  const words: TimedWord[] = out.filter((_, k) => !squeezed.has(k)).map(({ timed: _t, ...w }) => { void _t; return w; });
   return { words, text: words.map((w) => w.text).join(' '), extras, droppedLeading: spoken.slice(0, firstJ), droppedTrailing: spoken.slice(lastJ + 1), matched: matchedIdx.length };
 }
 
@@ -385,6 +404,9 @@ export function pickTakes(groups: readonly TakeGroup[], o: PickOptions = {}): Pi
       text = a.text; words = a.words;
     }
     const id = `cut-${n + 1}`;
+    // Reels 59 QA: unheard script words got estimated times and read as spoken (the agent then said a missing half-line was in the cut).
+    const unheard = words.filter((w) => w.unheard);
+    if (unheard.length >= 2) warnings.push(`${id}: ${unheard.length} script words were not heard in this take (${unheard.map((w) => w.text).join(' ')}); their times are estimated — check by ear`);
     if (env && s.db > quietDb) warnings.push(`${id}: ${s.db} dB in the 100 ms before the cut (target ≤ ${quietDb})`);
     if (env && e.db > quietDb) warnings.push(`${id}: ${e.db} dB in the 100 ms after the cut (target ≤ ${quietDb})`);
     return { id, lineIndex: c.lineIndices[0]!, startMs: s.ms, endMs: e.ms, text, words, spoken, quietStartDb: s.db, quietEndDb: e.db, coverage: c.coverage, confidence: c.confidence };

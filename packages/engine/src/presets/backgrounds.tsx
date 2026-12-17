@@ -40,7 +40,14 @@ export const BackgroundLayer: React.FC<{ background: Background; imageSrc?: stri
     case 'preset:background.video-dim': return null;
     case 'preset:background.gradient': case 'preset:background.moving-gradient': style = { background: `linear-gradient(${angle}deg, ${a} 0%, ${mix(b, 0.6 * k)} 130%)`, backgroundColor: a }; break;
     case 'preset:background.spotlight': style = { background: `radial-gradient(circle at 50% 18%, ${mix(b, 0.45 * k)} 0%, ${a} 62%)` }; break;
-    case 'preset:background.grid': { const c = Number(p['cellPx'] ?? 50) * u; style = { background: `linear-gradient(${mix(t.text, 0.08 * k)} ${2 * u}px, transparent ${2 * u}px) 0 0/${c}px ${c}px, linear-gradient(90deg, ${mix(t.text, 0.08 * k)} ${2 * u}px, transparent ${2 * u}px) 0 0/${c}px ${c}px, ${a}` }; break; }
+    case 'preset:background.grid': {
+      // QA 2026-11-28 ("background terlalu polos"): lines contrast with the base (dark lines on a bright base), an optional glow of
+      // colour B behind the content and a soft vertical shade, so a single colour reads as a designed surface, not a flat fill
+      const c = Number(p['cellPx'] ?? 50) * u, bright = isBright(a), line = bright ? mix('#000000', 0.1 * k) : mix(t.text, 0.08 * k);
+      const glow = typeof p['colourB'] === 'string' ? `radial-gradient(circle at 50% 30%, ${mix(String(p['colourB']), (bright ? 0.35 : 0.22) * k)} 0%, transparent 58%), ` : '';
+      const shade = `linear-gradient(180deg, transparent 40%, ${mix('#000000', (bright ? 0.18 : 0.3) * k)} 100%), `;
+      style = { background: `${glow}${shade}linear-gradient(${line} ${2 * u}px, transparent ${2 * u}px) 0 0/${c}px ${c}px, linear-gradient(90deg, ${line} ${2 * u}px, transparent ${2 * u}px) 0 0/${c}px ${c}px, ${a}` }; break;
+    }
     case 'preset:background.dots': { const c = Number(p['cellPx'] ?? 34) * u; style = { background: `radial-gradient(${mix(t.text, 0.19 * k)} ${3 * u}px, transparent ${3.5 * u}px) 0 0/${c}px ${c}px, ${a}` }; break; }
     case 'preset:background.noise-clouds': return <Clouds a={a} b={b} k={k} />;
     case 'preset:background.paper': return <Paper base={typeof p['colourA'] === 'string' ? p['colourA'] : undefined} grain={Number(p['grain'] ?? 0.35)} warm={Number(p['warm'] ?? 0.5)} u={u} width={width} height={height} />;
@@ -105,3 +112,10 @@ export const VideoDim: React.FC<{ background: Background }> = ({ background }) =
   const s = Number((background.params as Record<string, unknown>)['strength'] ?? 0.78);
   return <AbsoluteFill style={{ background: `linear-gradient(0deg, rgba(0,0,0,${s}) 0%, rgba(0,0,0,${s * 0.2}) 70%)` }} />;
 };
+
+/** A #RRGGBB colour whose relative luminance is above 0.179 (black text has the higher contrast on it). */
+function isBright(hex: string): boolean {
+  const m = /^#?([0-9a-f]{6})$/i.exec(hex.trim()); if (!m) return false;
+  const l = [0, 2, 4].map((i) => parseInt(m[1]!.slice(i, i + 2), 16) / 255).map((v) => (v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4));
+  return 0.2126 * l[0]! + 0.7152 * l[1]! + 0.0722 * l[2]! > 0.179;
+}

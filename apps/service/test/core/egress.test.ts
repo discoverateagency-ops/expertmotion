@@ -1,6 +1,6 @@
 // SEC-080…084, FR-158: per-purpose allow-lists, custom provider host, manual redirects re-checked per hop, bounded bodies.
-import { describe, expect, it } from 'vitest';
-import { createEgress, customBaseUrlProblem, PROVIDER_MAX_BODY_BYTES } from '../../src/services/egress.js';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { createEgress, customBaseUrlProblem, PROVIDER_MAX_BODY_BYTES, PROVIDER_STREAM_FIRST_CHUNK_TIMEOUT_MS, PROVIDER_STREAM_IDLE_TIMEOUT_MS } from '../../src/services/egress.js';
 
 type Call = { url: string; redirect: string | undefined };
 function fake(responder: (url: string) => Response) {
@@ -91,5 +91,33 @@ describe('provider body bounds (SEC-084)', () => {
     await expect((await e.fetch('https://openrouter.ai/api/v1/chat/completions')).text()).rejects.toMatchObject({ code: 'EM-4103' });
     const fine = createEgress({ isPrivate: () => false, impl: fake(() => new Response('data: {"a":1}\n\n'.repeat(5000), { headers: { 'content-type': 'text/event-stream' } })).impl });
     expect((await (await fine.fetch('https://openrouter.ai/x')).text()).length).toBeGreaterThan(64 * 1024);
+  });
+});
+
+// Meta Muse streams send nothing while the model thinks (reasoning redacted, no keep-alive): live 2026-11-26, 69 s on a short prompt
+// and > 90 s on an agent prompt → EM-4101 under the old 90 s idle rule. The first chunk may take up to 5 min; then 90 s idle again.
+describe('stream silence before the first chunk', () => {
+  afterEach(() => { vi.useRealTimers(); });
+  const delayed = (gaps: number[]) => (async (_u: string | URL | Request, init?: RequestInit) => {
+    const body = new ReadableStream<Uint8Array>({ start(c) {
+      let at = 0; const timers: ReturnType<typeof setTimeout>[] = [];
+      gaps.forEach((g, i) => { at += g; timers.push(setTimeout(() => { c.enqueue(new TextEncoder().encode(`data: {"n":${i}}
+
+`)); if (i === gaps.length - 1) c.close(); }, at)); });
+      init?.signal?.addEventListener('abort', () => { timers.forEach(clearTimeout); c.error(init.signal!.reason); }, { once: true });
+    } });
+    return new Response(body, { headers: { 'content-type': 'text/event-stream' } });
+  }) as typeof fetch;
+  it('waits longer than the idle limit for the first chunk, then applies the idle limit', async () => {
+    expect(PROVIDER_STREAM_FIRST_CHUNK_TIMEOUT_MS).toBeGreaterThan(PROVIDER_STREAM_IDLE_TIMEOUT_MS);
+    vi.useFakeTimers();
+    const ok = createEgress({ isPrivate: () => false, impl: delayed([PROVIDER_STREAM_IDLE_TIMEOUT_MS + 30_000, 1000]) });
+    const text = (await ok.fetch('https://api.meta.ai/v1/chat/completions')).text();
+    await vi.advanceTimersByTimeAsync(PROVIDER_STREAM_IDLE_TIMEOUT_MS + 32_000);
+    await expect(text).resolves.toContain('"n":1');
+    const stalled = createEgress({ isPrivate: () => false, impl: delayed([1000, PROVIDER_STREAM_IDLE_TIMEOUT_MS + 10_000]) });
+    const t2 = (await stalled.fetch('https://api.meta.ai/v1/chat/completions')).text().catch((e: unknown) => e);
+    await vi.advanceTimersByTimeAsync(PROVIDER_STREAM_IDLE_TIMEOUT_MS + 12_000);
+    expect(await t2).toBeInstanceOf(Error);
   });
 });

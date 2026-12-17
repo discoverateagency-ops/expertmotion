@@ -138,6 +138,7 @@ describe('FR-215: key of another provider, onboarding defaults', () => {
     expect(providerOfKey('sk-ant-api03-abcdefghijklmnop')).toBe('anthropic');
     expect(providerOfKey('sk-or-v1-abcdefghijklmnop')).toBe('openrouter');
     expect(providerOfKey('AIzaSyAbcdefghijklmnop')).toBe('google');
+    expect(providerOfKey('LLM_1607358788850350_nx9abcdefLJY')).toBe('meta');
     expect(providerOfKey('sk-proj-abcdefghijklmnop')).toBe('openai');
     expect(providerOfKey('sk-abcdefghijklmnopqrst')).toBe('openai');
     expect(providerOfKey('hello')).toBeNull();

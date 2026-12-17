@@ -80,9 +80,21 @@ describe('analysis/takes: groupTakes / pickTakes (synthetic)', () => {
     // a long ad-lib (≥ 1.5 s) never opens a take, even when it holds stray line words: the take stays alone (low)
     const long = build(['nah alasannya begini sebentar ya data center @ 44-48.31', 'AI itu butuh pasokan listrik raksasa yang stabil 24 jam non-stop tergantung juaca panel surya. @ 48.84-58.42']);
     expect(A.groupTakes([line2], long.pw, { phrases: long.phrases })[0]!.candidates.map((c) => [c.phraseFrom, c.phraseTo, c.coverage])).toEqual([[1, 1, 0.778]]);
-    // a gap above 700 ms separates a restart from the take
-    const far = build(['Kenapa raksasa terkini meluki dunia, @ 8.26-10.26', 'tiba-tiba perlomba untuk memanggil listrik nuklir ini @ 11.1-14.41']);
+    // a gap above 700 ms separates a RESTART from the take: the second phrase repeats the line's opening words
+    const far = build(['Kenapa raksasa terkini meluki dunia, @ 8.26-10.26', 'Kenapa raksasa teknologi dunia tiba-tiba perlomba untuk memanggil listrik nuklir ini @ 11.1-14.41']);
     expect(A.groupTakes([hook], far.pw, { phrases: far.phrases })[0]!.candidates.map((c) => [c.phraseFrom, c.phraseTo])).not.toContainEqual([0, 1]);
+  });
+  it('Reels 59: a line spoken in two halves with a ~1 s pause is ONE take (the second half continues the line); a restart is not', () => {
+    const line = 'Dengan makin banyaknya model AI open-source yang bisa diunduh bebas oleh siapa saja, risiko kejahatan siber melonjak tajam.';
+    const split = build(['Dengan makin banyaknya model AI open-source yang bisa diunduh bebas oleh siapa saja, @ 39.48-45.27', 'risiko kejahatan siber melonjak tajam. @ 46.25-48.54']);
+    const g = A.groupTakes([line], split.pw, { phrases: split.phrases })[0]!;
+    expect(g.candidates.map((c) => [c.phraseFrom, c.phraseTo, c.coverage, c.complete])).toContainEqual([0, 1, 1, true]);
+    expect(A.pickTakes([g], { phraseWords: split.pw, phrases: split.phrases }).cuts[0]).toMatchObject({ startMs: expect.any(Number) });
+    expect(A.pickTakes([g], { phraseWords: split.pw, phrases: split.phrases }).cuts[0]!.endMs).toBeGreaterThan(48000);
+    expect(A.continuesLine(line.split(' '), ['Dengan', 'makin', 'banyaknya'], ['Dengan', 'makin', 'baiknya', 'model', 'AI'])).toBe(false);
+    // beyond 1.5 s the halves stay apart
+    const tooFar = build(['Dengan makin banyaknya model AI open-source yang bisa diunduh bebas oleh siapa saja, @ 39.48-45.27', 'risiko kejahatan siber melonjak tajam. @ 47.0-49.3']);
+    expect(A.groupTakes([line], tooFar.pw, { phrases: tooFar.phrases })[0]!.candidates.map((c) => [c.phraseFrom, c.phraseTo])).not.toContainEqual([0, 1]);
   });
   it('QA run 5: a badly heard only take is still picked as `weak` inside the script-order window; lenient matching', () => {
     expect(A.lenientWordMatch('berlomba', 'terlomba')).toBe(true);         // similarity 0.875
@@ -128,14 +140,16 @@ describe('analysis/takes: groupTakes / pickTakes (synthetic)', () => {
     const r = A.pickTakes(groups, { phraseWords: pw, phrases });
     expect(r.cuts.map((c) => [c.startMs, c.endMs, c.coverage, c.confidence])).toEqual([[68680, 75150, 0.818, 'ok']]);
     expect(r.cuts[0]!.text).toBe(line);
-    expect(r.warnings).toEqual([]);
+    // the garbled opening hid "Solusi paling": their times are estimated, so the cut says so (Reels 59 QA)
+    expect(r.cuts[0]!.words.filter((w) => w.unheard).map((w) => w.text)).toEqual(['Solusi', 'paling']);
+    expect(r.warnings).toEqual(['cut-1: 2 script words were not heard in this take (Solusi paling); their times are estimated — check by ear']);
     expect(r.dropped.map((d) => [d.reason, d.startMs, d.endMs])).toEqual([['false-start', 60600, 64800], ['false-start', 65100, 66600]]);
     // a garbled opening that matches nothing: 8/11, still complete (first match "saat" within the first 30 %) → chosen as low, with a warning
     const g2 = A.groupTakes([line], [pw[0]!, pw[1]!, pw[2]!.slice(1)], { phrases });
     expect(g2[0]!.candidates[2]).toMatchObject({ coverage: 0.727, complete: true, firstMatched: 3 });
     const rLow = A.pickTakes(g2, { phraseWords: [pw[0]!, pw[1]!, pw[2]!.slice(1)], phrases });
     expect(rLow.cuts.map((c) => [c.startMs, c.confidence])).toEqual([[68680, 'low']]);
-    expect(rLow.warnings).toEqual(['line 1: last complete take covers only 73 % of the words']);
+    expect(rLow.warnings).toEqual(['line 1: last complete take covers only 73 % of the words', 'cut-1: 3 script words were not heard in this take (Solusi paling realistis); their times are estimated — check by ear']);
     // with no complete take at all the best try is still used, with a warning
     const r2 = A.pickTakes(A.groupTakes([line], pw.slice(0, 2), { phrases: phrases.slice(0, 2) }), { phraseWords: pw.slice(0, 2), phrases: phrases.slice(0, 2) });
     expect(r2.cuts.map((c) => [c.startMs, c.coverage])).toEqual([[60480, 0.909]]);
@@ -300,3 +314,19 @@ function wordEditDistance(a: string[], b: string[]): number {
   return prev[b.length]!;
 }
 // (kit helpers above are only used by the kit describe)
+
+// Reels 59 QA: "Begitu satu celah dibobol" was spoken without "berhasil"; the captions showed "berhasil dibobol".
+describe('alignCutWords: an unheard word with no room between heard words is dropped', () => {
+  it('drops "berhasil" when "celah" ends where "dibobol" starts, keeps a misheard word that has room', () => {
+    const line = 'Begitu satu celah berhasil dibobol, dampaknya bisa mematikan';
+    const t = (text: string, fromMs: number, toMs: number) => ({ text, fromMs, toMs, conf: 0.95 });
+    const said = [t('Begitu', 0, 300), t('satu', 320, 520), t('celah', 540, 900), t('dibobol,', 910, 1400), t('dampaknya', 1500, 2000), t('bisa', 2020, 2200), t('mematikan', 2220, 2800)];
+    const a = A.alignCutWords(said, line);
+    expect(a.text).toBe('Begitu satu celah dibobol, dampaknya bisa mematikan');
+    // the same word with 600 ms of room (spoken but misheard as noise) stays, marked unheard
+    const room = [t('Begitu', 0, 300), t('satu', 320, 520), t('celah', 540, 900), t('dibobol,', 1500, 1900), t('dampaknya', 2000, 2400), t('bisa', 2420, 2600), t('mematikan', 2620, 3200)];
+    const b = A.alignCutWords(room, line);
+    expect(b.text).toBe(line);
+    expect(b.words.find((w) => w.text === 'berhasil')?.unheard).toBe(true);
+  });
+});

@@ -94,7 +94,7 @@ export const motions = define('motion', motionCommon, [
 ]);
 
 /** ADR-039 infographic pieces (flat two-colour inline SVG icons; row / bar / strip data). Generic names, no project strings. */
-export const ICON_NAMES = z.enum(['reactor', 'chip-ai', 'bolt', 'atom', 'data-center', 'shield', 'check', 'sun', 'cloud', 'moon', 'solar-panel', 'factory', 'card-ace', 'qr', 'play', 'globe', 'chat', 'money', 'clock', 'warning']);
+export const ICON_NAMES = z.enum(['reactor', 'chip-ai', 'bolt', 'atom', 'data-center', 'shield', 'check', 'sun', 'cloud', 'moon', 'solar-panel', 'factory', 'card-ace', 'qr', 'play', 'globe', 'chat', 'money', 'clock', 'warning', 'download', 'upload', 'hacker', 'robot', 'search', 'lock', 'unlock', 'code', 'bug', 'wifi', 'laptop', 'phone', 'dam', 'water', 'power-tower', 'bus', 'train', 'car', 'building', 'city', 'home', 'hospital', 'person', 'people', 'megaphone', 'document', 'news', 'calendar', 'pin', 'chart-up', 'chart-down', 'target', 'key', 'eye', 'lightbulb', 'gear', 'fire', 'heart', 'star', 'trophy', 'rocket', 'question', 'x-mark', 'siren']);
 const TONE = z.enum(['info', 'warn', 'opinion', 'illustration', 'positive', 'negative', 'neutral']);
 const ROW = z.object({ badge: z.string().max(3).optional(), title: z.string().min(1).max(120), sub: z.string().max(120).optional(), right: z.string().max(40).optional(), rightSub: z.string().max(60).optional(), tone: TONE.optional() }).strict();
 const DAY_BAR = z.object({ label: z.string().min(1).max(80), fromH: z.number().min(0).max(24), toH: z.number().min(0).max(24), colour: optionalHex(), icon: ICON_NAMES.optional() }).strict();

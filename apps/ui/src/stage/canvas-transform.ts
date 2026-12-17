@@ -1,7 +1,7 @@
 // ADR-028 / FR-180 / IX-27: geometry of the Player's canvas handles, pure so it is tested without layout. Everything is in frame
 // units (u, frameInUnits: the short side is 1080 u); x / y of a transform are fractions of the frame, so the same numbers drive the
 // Player overlay (screen px = u × screen width / frame width), the Inspector fields and op:element.setTransform.
-import { deriveTiming, frameInUnits, type CompositionModelT, type ElementRefT } from '@expertmotion/composition-model';
+import { deriveTiming, frameInUnits, textGeometry, type CompositionModelT, type ElementRefT } from '@expertmotion/composition-model';
 import type { TransformEdit } from '../api/types.js';
 
 export type TransformKind = TransformEdit['kind'];
@@ -14,8 +14,12 @@ export interface CanvasItem {
   baseW: number; baseH: number;
   frame: { w: number; h: number }; fromMs: number; toMs: number;
   scaleMin: number; scaleMax: number;
+  /** Texts: the painted box centre sits this far (u) from the text's position anchor. */
+  offset?: Pt;
+  /** Texts move only (their size is a Text-panel style; op:element.setTransform takes x / y for texts). */
+  moveOnly?: boolean;
 }
-export const isTransformKind = (k: string): k is TransformKind => k === 'clip' || k === 'image' || k === 'shape';
+export const isTransformKind = (k: string): k is TransformKind => k === 'clip' || k === 'image' || k === 'shape' || k === 'text' || k === 'video';
 
 /** The selected clip / image / shape as a canvas item, or null (other kinds, gone). `dims` gives an Asset's pixel size when known. */
 export function canvasItemOf(model: CompositionModelT, ref: ElementRefT | undefined, dims: (assetId: string) => { width: number | null; height: number | null } | null): CanvasItem | null {
@@ -30,16 +34,26 @@ export function canvasItemOf(model: CompositionModelT, ref: ElementRefT | undefi
     const w = deriveTiming(model).elementWindows[c.id]!;
     return { kind: 'clip', id: c.id, xf: { ...(c.transform ?? IDENTITY) }, baseW, baseH, frame: f, fromMs: w.fromMs, toMs: w.toMs, scaleMin: 0.1, scaleMax: 10 };
   }
+  if (ref.kind === 'text') {
+    // QA 2026-11-28 (click any element and drag it, CapCut-style): a text is boxed by its painted geometry, moved by its anchor
+    const t = model.tracks.text.find((x) => x.id === ref.id);
+    if (!t) return null;
+    const g = textGeometry(t, model.settings.ratio, model.theme.textDefaults, model.settings.customRatio).box;
+    const anchor = { x: f.w / 2 + t.position.x, y: f.h / 2 + t.position.y };
+    return { kind: 'text', id: t.id, xf: { x: t.position.x / f.w, y: t.position.y / f.h, scale: 1, rotation: 0 }, baseW: Math.max(20, g.x1 - g.x0), baseH: Math.max(20, g.y1 - g.y0), frame: f,
+      fromMs: t.timing.atMs, toMs: t.timing.atMs + t.timing.durationMs, scaleMin: 1, scaleMax: 1, offset: { x: (g.x0 + g.x1) / 2 - anchor.x, y: (g.y0 + g.y1) / 2 - anchor.y }, moveOnly: true };
+  }
   const o = model.tracks.overlay.find((x) => x.id === ref.id && x.kind === ref.kind);
-  if (!o || o.kind === 'video') return null;                                       // FR-28x OverlayVideo: no Player handles yet
+  if (!o) return null;                                                             // the face bubble (video) moves and scales like an image
   return { kind: o.kind, id: o.id, xf: { x: o.position.x / f.w, y: o.position.y / f.h, scale: o.scale ?? 1, rotation: o.rotation ?? 0 }, baseW: o.size.w, baseH: o.size.h, frame: f,
     fromMs: o.timing.atMs, toMs: o.timing.atMs + o.timing.durationMs, scaleMin: 0.05, scaleMax: 20 };
 }
 
 const rad = (deg: number) => (deg * Math.PI) / 180;
 /** Centre (u from the frame's top-left), size and corners (nw, ne, se, sw) of the transformed box. */
-export function boxOf(item: Pick<CanvasItem, 'baseW' | 'baseH' | 'frame'>, xf: Xf): { c: Pt; w: number; h: number; corners: [Pt, Pt, Pt, Pt]; half: Pt } {
-  const c = { x: item.frame.w / 2 + xf.x * item.frame.w, y: item.frame.h / 2 + xf.y * item.frame.h };
+export function boxOf(item: Pick<CanvasItem, 'baseW' | 'baseH' | 'frame'> & { offset?: Pt | undefined }, xf: Xf): { c: Pt; w: number; h: number; corners: [Pt, Pt, Pt, Pt]; half: Pt } {
+  const off = (item as Partial<CanvasItem>).offset;
+  const c = { x: item.frame.w / 2 + xf.x * item.frame.w + (off?.x ?? 0), y: item.frame.h / 2 + xf.y * item.frame.h + (off?.y ?? 0) };
   const w = item.baseW * xf.scale, h = item.baseH * xf.scale;
   const cos = Math.cos(rad(xf.rotation)), sin = Math.sin(rad(xf.rotation));
   const at = (dx: number, dy: number): Pt => ({ x: c.x + dx * cos - dy * sin, y: c.y + dx * sin + dy * cos });
@@ -57,7 +71,8 @@ export interface Guide { axis: 'x' | 'y'; at: number }
 export function moveXf(item: CanvasItem, start: Xf, du: Pt, snap: boolean, threshold: number): { xf: Xf; guides: Guide[] } {
   const { w: W, h: H } = item.frame;
   const half = boxOf(item, start).half;
-  let cx = W / 2 + start.x * W + du.x, cy = H / 2 + start.y * H + du.y;
+  const ox = item.offset?.x ?? 0, oy = item.offset?.y ?? 0;
+  let cx = W / 2 + start.x * W + ox + du.x, cy = H / 2 + start.y * H + oy + du.y;
   const guides: Guide[] = [];
   if (snap) {
     const pick = (v: number, cands: Array<{ to: number; line: number }>): { v: number; line: number } | null => {
@@ -70,7 +85,7 @@ export function moveXf(item: CanvasItem, start: Xf, du: Pt, snap: boolean, thres
     if (sx) { cx = sx.v; guides.push({ axis: 'x', at: sx.line }); }
     if (sy) { cy = sy.v; guides.push({ axis: 'y', at: sy.line }); }
   }
-  return { xf: { ...start, x: (cx - W / 2) / W, y: (cy - H / 2) / H }, guides };
+  return { xf: { ...start, x: (cx - ox - W / 2) / W, y: (cy - oy - H / 2) / H }, guides };
 }
 
 export type Corner = 'nw' | 'ne' | 'se' | 'sw';
@@ -129,6 +144,7 @@ const r4 = (v: number) => Math.round(v * 10_000) / 10_000;
 /** The pick a gesture or field compiles to: all four values (newest full state wins on supersession), rounded, within the op's ranges. */
 export function transformEditOf(item: Pick<CanvasItem, 'kind' | 'id' | 'scaleMin' | 'scaleMax'>, xf: Xf): TransformEdit {
   const clamp = (v: number, lo: number, hi: number) => Math.max(lo, Math.min(hi, v));
+  if (item.kind === 'text') return { kind: 'text', id: item.id, x: r4(clamp(xf.x, -2, 2)) + 0, y: r4(clamp(xf.y, -2, 2)) + 0 };
   return { kind: item.kind, id: item.id, x: r4(clamp(xf.x, -2, 2)) + 0, y: r4(clamp(xf.y, -2, 2)) + 0, scale: r4(clamp(xf.scale, item.scaleMin, item.scaleMax)), rotation: Math.round(norm360(xf.rotation) * 100) / 100 };
 }
 export const sameXf = (a: Xf, b: Xf): boolean => Math.abs(a.x - b.x) < 1e-4 && Math.abs(a.y - b.y) < 1e-4 && Math.abs(a.scale - b.scale) < 1e-4 && Math.abs(norm360(a.rotation) - norm360(b.rotation)) < 0.01;
@@ -137,6 +153,30 @@ export const sameXf = (a: Xf, b: Xf): boolean => Math.abs(a.x - b.x) < 1e-4 && M
 export function withLiveTransform(model: CompositionModelT, item: Pick<CanvasItem, 'kind' | 'id' | 'frame'>, xf: Xf): CompositionModelT {
   const tracks = { ...model.tracks };
   if (item.kind === 'clip') tracks.video = model.tracks.video.map((c) => (c.id === item.id ? { ...c, transform: { x: xf.x, y: xf.y, scale: xf.scale, rotation: xf.rotation } } : c));
+  else if (item.kind === 'text') tracks.text = model.tracks.text.map((t) => (t.id === item.id ? { ...t, position: { x: xf.x * item.frame.w, y: xf.y * item.frame.h } } : t));
   else tracks.overlay = model.tracks.overlay.map((o) => (o.id === item.id && o.kind === item.kind ? { ...o, position: { x: xf.x * item.frame.w, y: xf.y * item.frame.h }, scale: xf.scale, rotation: xf.rotation } : o));
   return { ...model, tracks };
+}
+
+/** Point-in-box for a (rotated) canvas item; `p` in u from the frame's top-left. */
+export function containsPoint(item: CanvasItem, xf: Xf, p: Pt): boolean {
+  const b = boxOf(item, xf), r = rad(-xf.rotation), dx = p.x - b.c.x, dy = p.y - b.c.y;
+  const lx = dx * Math.cos(r) - dy * Math.sin(r), ly = dx * Math.sin(r) + dy * Math.cos(r);
+  return Math.abs(lx) <= b.w / 2 && Math.abs(ly) <= b.h / 2;
+}
+/**
+ * QA 2026-11-28 (CapCut-style "click any element in the video"): the element under `p` (u) at `ms`, front to back: texts and
+ * overlays (image / shape / face bubble, highest layer first), then the clip on screen. `skip` = refs already picked at this point
+ * (a repeated click cycles to the element underneath). Null when nothing is there.
+ */
+export function hitTest(model: CompositionModelT, ms: number, p: Pt, dims: (assetId: string) => { width: number | null; height: number | null } | null, skip: readonly string[] = []): ElementRefT | null {
+  const live = (from: number, to: number) => ms >= from && ms < to;
+  const cands: Array<{ ref: ElementRefT; layer: number }> = [];
+  for (const t of model.tracks.text) if (live(t.timing.atMs, t.timing.atMs + t.timing.durationMs)) cands.push({ ref: { kind: 'text', id: t.id }, layer: 1e6 + ((t as { layer?: number }).layer ?? 0) });
+  for (const o of model.tracks.overlay) if (live(o.timing.atMs, o.timing.atMs + o.timing.durationMs)) cands.push({ ref: { kind: o.kind, id: o.id }, layer: (o as { layer?: number }).layer ?? 0 });
+  cands.sort((a, b) => b.layer - a.layer);
+  const t = deriveTiming(model);
+  for (const c of model.tracks.video) { const w = t.elementWindows[c.id]; if (w && live(w.fromMs, w.toMs) && c.assetId !== undefined) cands.push({ ref: { kind: 'clip', id: c.id }, layer: -1 }); }
+  const hits = cands.filter(({ ref }) => { const it = canvasItemOf(model, ref, dims); return !!it && containsPoint(it, it.xf, p); }).map((c) => c.ref);
+  return hits.find((r) => !skip.includes(r.id!)) ?? hits[0] ?? null;
 }

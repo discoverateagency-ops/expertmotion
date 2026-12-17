@@ -4,7 +4,8 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, Eye, EyeOff, Loader, Trash2 } from 'lucide-react';
 import { useStore } from '../state/store.js';
-import type { AgentKind, AssignmentDto, CapabilityRow, ConnectionDto, ProbeResultDto, ProviderKind, ProviderKindInfo, ResearchKeysDto } from '../api/types.js';
+import type { AgentKind, AssignmentDto, CapabilityRow, ConnectionDto, McpStatusDto, ProbeResultDto, ProviderKind, ProviderKindInfo, ResearchKeysDto } from '../api/types.js';
+import { copyText } from '../api/client.js';
 import { Badge, Button, ErrorBox, Field, IconButton, Modal, cx, inputCls } from '../components/ui.js';
 import { formatMoney, formatNumber, formatTokens } from '../i18n/index.js';
 import { EmError, recommendedFor } from '@expertmotion/shared';
@@ -43,7 +44,7 @@ export function BusyLine({ busy, retry }: { busy: ProviderBusy | null; retry?: {
   );
 }
 
-const PROVIDERS: ProviderKind[] = ['openrouter', 'openai', 'anthropic', 'google', 'custom'];
+const PROVIDERS: ProviderKind[] = ['openrouter', 'openai', 'anthropic', 'google', 'meta', 'custom'];
 const AGENTS: AgentKind[] = ['brainstorm', 'editor'];
 /** Fallback when R-103 is unavailable (older service): OpenRouter only (P0), the rest shown as later (FR-111). */
 const FALLBACK_KINDS: ProviderKindInfo[] = PROVIDERS.map((p) => ({ provider: p, enabled: p !== 'custom', priority: p === 'openrouter' ? 'P0' : p === 'custom' ? 'P2' : 'P1', termsUrl: null, keyPattern: null, keyExample: null }));
@@ -114,13 +115,15 @@ function Note({ code, el, tone = 'warn', vars }: { code: string; el?: string; to
 
 /**
  * FR-215 (QA 2026-10-27: an `sk-ant-…` key validated as OpenAI → EM-4002): the provider a key obviously belongs to, from its prefix.
- * Only unambiguous prefixes: `sk-ant-` Anthropic, `sk-or-` OpenRouter, `AIza` Gemini, `sk-proj-` / other `sk-` OpenAI. null otherwise.
+ * Only unambiguous prefixes: `sk-ant-` Anthropic, `sk-or-` OpenRouter, `AIza` Gemini, `LLM_<digits>_` Meta, `sk-proj-` / other `sk-` OpenAI.
+ * null otherwise.
  */
 export function providerOfKey(key: string): ProviderKind | null {
   const k = key.trim();
   if (/^sk-ant-/i.test(k)) return 'anthropic';
   if (/^sk-or-/i.test(k)) return 'openrouter';
   if (/^AIza[0-9A-Za-z_-]{10,}/.test(k)) return 'google';
+  if (/^LLM_[0-9]+_/.test(k)) return 'meta';
   if (/^sk-(proj-|svcacct-|admin-)?[A-Za-z0-9_-]{10,}/.test(k)) return 'openai';
   return null;
 }
@@ -676,6 +679,60 @@ export function ResearchSettings() {
   );
 }
 
+/** The Claude Desktop config block and the Claude Code command for this install (ADR-044): PowerShell runs the stdio bridge
+ *  `<install>\resources\mcp\expertmotion-mcp.ps1` (an Electron GUI process gets no stdio pipes on Windows). */
+export function mcpSnippets(bridgePath: string | null): { desktop: string; code: string } {
+  const ps1 = bridgePath ?? String.raw`C:\Users\<kamu>\AppData\Local\Programs\Expertmotion\resources\mcp\expertmotion-mcp.ps1`;
+  const args = ['-NoProfile', '-ExecutionPolicy', 'Bypass', '-File', ps1];
+  return { desktop: JSON.stringify({ mcpServers: { expertmotion: { command: 'powershell.exe', args } } }, null, 2),
+    code: `claude mcp add expertmotion -- powershell.exe -NoProfile -ExecutionPolicy Bypass -File "${ps1}"` };
+}
+
+/** ADR-044 "Hubungkan Claude (MCP)": on/off, the apply switch, who connected last, the config to paste, a new token. */
+export function McpSettings() {
+  const { state, actions, runtime, t } = useStore();
+  const [st, setSt] = useState<McpStatusDto | null>(null);
+  const [copied, setCopied] = useState<'desktop' | 'code' | null>(null);
+  const [busy, setBusy] = useState(false);
+  const load = () => runtime.api.getMcpStatus().then(setSt).catch(() => setSt(null));
+  useEffect(() => { void load(); }, [state.settings?.mcpEnabled, state.settings?.mcpAllowApply, state.settings?.privateMode]);   // eslint-disable-line react-hooks/exhaustive-deps
+  const priv = !!state.settings?.privateMode;
+  const on = !!state.settings?.mcpEnabled && !priv;
+  const snip = mcpSnippets(st?.bridgePath ?? null);
+  const copy = async (which: 'desktop' | 'code') => { if (await copyText(which === 'desktop' ? snip.desktop : snip.code)) { setCopied(which); setTimeout(() => setCopied(null), 1500); } };
+  const rotate = async () => { setBusy(true); try { await runtime.api.rotateMcpToken(); await load(); actions.toast('success', 'ui.scr.providers.mcp.rotated'); } catch (e) { actions.error(e); } finally { setBusy(false); } };
+  return (
+    <section data-el="scr.providers.mcp" data-enabled={on ? 'true' : 'false'} aria-label={t('ui.scr.providers.mcp.title')} className="flex flex-col gap-2 rounded-[8px] border border-em-line p-3 text-[12px]">
+      <h3 className="text-[13px] font-semibold text-em-text">{t('ui.scr.providers.mcp.title')}</h3>
+      <p className="text-em-text-2">{t('ui.scr.providers.mcp.intro')}</p>
+      <label className="flex items-center gap-2">
+        <input data-el="scr.providers.mcp.toggle" type="checkbox" checked={on} disabled={priv} onChange={() => { if (!priv) void actions.putSettings({ mcpEnabled: !on }); }} />
+        <span>{t('ui.scr.providers.mcp.enable')}</span>
+        {priv && <span className="text-em-private">{t('ui.scr.providers.mcp.private')}</span>}
+      </label>
+      <label className="flex items-center gap-2 pl-5">
+        <input data-el="scr.providers.mcp.apply" type="checkbox" checked={!!state.settings?.mcpAllowApply} disabled={!on} onChange={() => void actions.putSettings({ mcpAllowApply: !state.settings?.mcpAllowApply })} />
+        <span>{t('ui.scr.providers.mcp.apply')}</span>
+      </label>
+      {on && <>
+        <p data-el="scr.providers.mcp.client" className="text-em-muted">{st?.client ? t('ui.scr.providers.mcp.client', { name: st.client.name, time: new Date(st.client.at).toLocaleString() }) : t('ui.scr.providers.mcp.noclient')}</p>
+        <p className="text-em-text-2">{t('ui.scr.providers.mcp.desktop')}</p>
+        <div className="flex items-start gap-2">
+          <pre data-el="scr.providers.mcp.snippet.desktop" className="t-mono max-h-40 flex-1 overflow-auto whitespace-pre rounded-[6px] bg-em-panel-2 p-2 text-[11px]">{snip.desktop}</pre>
+          <Button el="scr.providers.mcp.copy.desktop" size={28} variant="ghost" onClick={() => void copy('desktop')}>{copied === 'desktop' ? t('ui.scr.providers.mcp.copied') : t('ui.scr.providers.mcp.copy')}</Button>
+        </div>
+        <p className="text-em-text-2">{t('ui.scr.providers.mcp.code')}</p>
+        <div className="flex items-start gap-2">
+          <pre data-el="scr.providers.mcp.snippet.code" className="t-mono flex-1 overflow-auto whitespace-pre rounded-[6px] bg-em-panel-2 p-2 text-[11px]">{snip.code}</pre>
+          <Button el="scr.providers.mcp.copy.code" size={28} variant="ghost" onClick={() => void copy('code')}>{copied === 'code' ? t('ui.scr.providers.mcp.copied') : t('ui.scr.providers.mcp.copy')}</Button>
+        </div>
+        <p className="text-em-muted">{t('ui.scr.providers.mcp.note')}</p>
+        <div><Button el="scr.providers.mcp.rotate" size={28} variant="ghost" loading={busy} onClick={() => void rotate()}>{t('ui.scr.providers.mcp.rotate')}</Button></div>
+      </>}
+    </section>
+  );
+}
+
 export function ProvidersScreen({ onClose, focus }: { onClose: () => void; focus?: BudgetFocus }) {
   const { state, actions, t } = useStore();
   const [adding, setAdding] = useState(false);
@@ -694,6 +751,7 @@ export function ProvidersScreen({ onClose, focus }: { onClose: () => void; focus
           : <div><Button el="scr.providers.add.open" onClick={() => setAdding(true)}>{t('ui.scr.providers.add')}</Button></div>}
         {state.connections.length > 0 && !adding && <AssignForm key={focusConn ?? 'default'} collapseModels {...(focusConn ? { connectionId: focusConn } : {})} {...(focus ? { focusField: focus.field } : {})} onSaved={() => { reloadBudget(); actions.toast('success', 'ui.scr.providers.saved'); }} />}
         <SectionBoundary section="research"><ResearchSettings /></SectionBoundary>
+        <SectionBoundary section="mcp"><McpSettings /></SectionBoundary>
       </div>
     </Modal>
   );

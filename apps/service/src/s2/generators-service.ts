@@ -13,7 +13,7 @@ import { compileDefaults } from '@expertmotion/catalogue';
 import { EmError, sanitizeFilename, timestamp } from '@expertmotion/shared';
 import { SUPERTONIC_FILES, CancelledError, JobRunner, createJobDir, defaultModelFor, defaultThreads, generateImage, generateMusic, preparePiperVoice, removeJobDir, synthesize, transcribe, transcribeToPages,
   displayNameOf, buildTranscript, cuesToCaptionPages, energyFrames, parseWav, refineWordTimes, silences, speechWindow, transcribeMany, transcriptToSrt, wavDurationMs,
-  MUSIC_LIBRARY, MUSIC_LIBRARY_LICENCE, type JobContext, type JobEvent, type ModelDef, type RecognisedToken, type Transcript } from '@expertmotion/models';
+  MUSIC_LIBRARY, MUSIC_LIBRARY_LICENCE, analysis, type JobContext, type JobEvent, type ModelDef, type RecognisedToken, type Transcript } from '@expertmotion/models';
 import { voicesServiceOf, type VoiceDto } from './voices-service.js';
 import { musicLibraryOf } from './music-library-service.js';
 import type { ServiceContext } from '../context.js';
@@ -51,7 +51,10 @@ export const HASHTAG_TONES = ['casual', 'professional', 'energetic', 'informativ
 /** FR-104: caption style applied on Insert when the project has none (same default as op:caption.importSrt). */
 export const DEFAULT_CAPTION_STYLE = 'preset:caption.editorial';
 /** FR-102: an inserted music bed uses the preset:audio.bed-soft Compile defaults (volume, loop, fades). */
-export function musicBedOp(assetId: string, opts: { volume?: number; fadeInMs?: number; fadeOutMs?: number } = {}): OperationT {
+/** QA 2026-11-28 (Reels 58: "musiknya seperti gak ada"): a Reels bed (the composer's gain lifts present) already sits at its
+ *  under-the-voice level (channel profile: music 0.3 UNDER the voice) — it only dips lightly; a plain bed keeps the ~1/3 dip. */
+export const BED_DUCK_RATIO = 0.35, REELS_BED_DUCK_RATIO = 0.8;
+export function musicBedOp(assetId: string, opts: { volume?: number; fadeInMs?: number; fadeOutMs?: number; duckRatio?: number } = {}): OperationT {
   const cd = compileDefaults('preset:audio.bed-soft');
   const args: Record<string, unknown> = { volume: 0.2, loop: true, fadeInMs: 1000, fadeOutMs: 1000, ...(cd?.args ?? {}), assetId };
   if (opts.volume !== undefined) args['volume'] = opts.volume;
@@ -60,7 +63,7 @@ export function musicBedOp(assetId: string, opts: { volume?: number; fadeInMs?: 
   // FR-266: the bed always ducks under speech (voice layers and footage with sound): its own level between speech, ~1/3 under it
   const v = Number(args['volume']);
   args['duckingPresetId'] = 'preset:audio.duck-voice';
-  args['duckingParams'] = { volume: v, duckTo: Math.round(v * 0.35 * 1000) / 1000, rampMs: 400 };
+  args['duckingParams'] = { volume: v, duckTo: Math.round(v * (opts.duckRatio ?? BED_DUCK_RATIO) * 1000) / 1000, rampMs: 400 };
   return { op: 'op:audio.addBed', target: { kind: 'project' }, args } as OperationT;
 }
 /** FR-104: Sequence-mode transcription: pages of one clip's source audio moved onto the Sequence timeline (trim, rate, window). */
@@ -408,7 +411,7 @@ export class GeneratorsService {
             const assetId = st.args['assetId']; const a = getAsset(ctx, assetId, projectId);
             if (!a || a.status !== 'ready' || a.has_audio !== 1) throw em('EM-1301', 'The music asset is not in the project.', { details: { assetId } });
             const fades = { ...(typeof st.args['fadeInMs'] === 'number' ? { fadeInMs: st.args['fadeInMs'] } : {}), ...(typeof st.args['fadeOutMs'] === 'number' ? { fadeOutMs: st.args['fadeOutMs'] } : {}) };
-            let versionId = ctx.hooks.applyOps(projectId, [musicBedOp(assetId, { ...(typeof st.args['volume'] === 'number' ? { volume: st.args['volume'] } : {}), ...fades })], { kind: 'generator', ref: planId, summary: 'Music bed' });
+            let versionId = ctx.hooks.applyOps(projectId, [musicBedOp(assetId, { ...(typeof st.args['volume'] === 'number' ? { volume: st.args['volume'] } : {}), ...fades, ...(Array.isArray(st.args['gain']) && st.args['gain'].length ? { duckRatio: REELS_BED_DUCK_RATIO } : {}) })], { kind: 'generator', ref: planId, summary: 'Music bed' });
             if (Array.isArray(st.args['gain']) && st.args['gain'].length) versionId = this.applyBedGain(projectId, assetId, st.args['gain'] as unknown[], planId) ?? versionId;
             notice(st.n, st.tool, 'done', { assetId, versionId });
           } else if (st.tool === 'music.generate') {
@@ -900,7 +903,10 @@ export class GeneratorsService {
     const def = await this.prepModel(typeof b['sttModelKey'] === 'string' ? b['sttModelKey'] : undefined);
     // build kit S7.4: another installed whisper size for the second pass on unclear cuts (medium + small)
     const secondDef = await (async () => { for (const d of models.defs().filter((x) => x.task === 'stt' && x.engine === 'whisper.cpp' && x.key !== def.key && x.availability !== 'virtual' && x.ramBytes <= os.totalmem() - PREP_RAM_RESERVE)) if (await models.isInstalled(d.key)) return d; return null; })();
-    const input: PrepInput = { voiceAssetId: voice.id, ...(typeof b['cameraAssetId'] === 'string' ? { cameraAssetId: b['cameraAssetId'] } : {}), ...(typeof b['script'] === 'string' && b['script'].trim() ? { script: b['script'] } : {}),
+    // Reels 59 QA: "Siapkan rekaman" from the chat menu / Assets / stage buttons sends no script; the prep then kept raw recognition
+    // text, false starts and no hook. Without a script the last script this recording was prepared with is used again.
+    const script = typeof b['script'] === 'string' && b['script'].trim() ? b['script'] : lastPrepScript(ctx, projectId, voice.id);
+    const input: PrepInput = { voiceAssetId: voice.id, ...(typeof b['cameraAssetId'] === 'string' ? { cameraAssetId: b['cameraAssetId'] } : {}), ...(script ? { script } : {}),
       ...(rotationOf(b['rotation']) !== null ? { rotation: rotationOf(b['rotation'])! } : {}), ...(typeof b['targetFps'] === 'number' ? { targetFps: b['targetFps'] } : {}), ...(typeof b['maxTotalMs'] === 'number' ? { maxTotalMs: b['maxTotalMs'] } : {}),
       sttModelKey: def.key, ...(typeof b['offsetMs'] === 'number' ? { offsetMs: b['offsetMs'] } : {}), ...(b['sync'] && typeof b['sync'] === 'object' ? { sync: b['sync'] as NonNullable<PrepInput['sync']> } : {}),
       ...(typeof b['resumedFrom'] === 'string' ? { resumedFrom: b['resumedFrom'] } : {}), ...(typeof b['shortSide'] === 'number' ? { shortSide: b['shortSide'] } : {}), ...(b['confirmRotation'] === true ? { confirmRotation: true } : {}) };
@@ -945,7 +951,10 @@ export class GeneratorsService {
   async analyzeFootage(projectId: string, input: { voiceAssetId: string; cameraAssetId?: string; script?: string }, waitMs = 150_000): Promise<Record<string, unknown>> {
     const ctx = this.ctx;
     const stored = latestAnalysis(ctx, projectId);
-    if (stored && stored.voiceAssetId === input.voiceAssetId && (input.cameraAssetId === undefined || stored.cameraAssetId === input.cameraAssetId)) return { status: 'done', ...analysisSummary(stored) };
+    // Reels 59 QA: the agent asked for a new prep WITH the script and got the stored script-less analysis back (then reported it as
+    // redone). A stored analysis is reused only when no script is asked for or it was made with the same script lines.
+    if (stored && stored.voiceAssetId === input.voiceAssetId && (input.cameraAssetId === undefined || stored.cameraAssetId === input.cameraAssetId)
+      && (!input.script?.trim() || sameScript(stored.lines, input.script))) return { status: 'done', ...analysisSummary(stored) };
     const live = ctx.db.prepare("SELECT id FROM generator_jobs WHERE project_id = ? AND kind = 'prep' AND status IN ('queued','running') ORDER BY created_at DESC LIMIT 1").get(projectId) as { id: string } | undefined;
     const waiting = ctx.db.prepare("SELECT id, result_json FROM generator_jobs WHERE project_id = ? AND kind = 'prep' AND status = 'needs-input' ORDER BY created_at DESC LIMIT 1").get(projectId) as { id: string; result_json: string | null } | undefined;
     if (waiting && !live) return { status: 'needs-input', jobId: waiting.id, code: 'EM-1503', note: 'The Creator must confirm the video rotation (four thumbnails are shown in the chat); call again afterwards.' };
@@ -1056,7 +1065,10 @@ export class GeneratorsService {
         await this.requireInstalled(key, 'Generate Music');
       }
       const lib = musicLibraryOf(ctx);
-      const asked = typeof b['trackId'] === 'string' ? lib.require(b['trackId']) : null;
+      // QA 2026-11-28: an unknown trackId no longer fails the step (the Reel rendered silently without music): it resolves to the
+      // nearest library track, else the mood pick below
+      const asked = typeof b['trackId'] === 'string' ? lib.resolve(b['trackId']) : null;
+      if (typeof b['trackId'] === 'string' && asked?.id !== b['trackId']) ctx.log.warn({ projectId, trackId: b['trackId'], resolved: asked?.id ?? null }, 'music trackId resolved');
       if (ctx.settings.get().privateMode && !(asked ? lib.isReady(asked) : MUSIC_LIBRARY.some((t) => lib.isReady(t)))) throw em('EM-8202', 'Private Mode is on, so no music track can be downloaded.', { details: { action: 'music download' } });
       return { modelKey: null, run: (j) => this.withJobDir(j, async () => {
         j.progress(0.05, 'download');
@@ -1069,7 +1081,7 @@ export class GeneratorsService {
           '-t', (durationMs / 1000).toFixed(3), '-c:a', 'pcm_s16le', '-ar', '48000', '-ac', '2', wav], cwd: path.dirname(wav), timeoutMs: 120_000, signal: j.signal }));
         j.progress(0.9, 'ingest');
         const assetId = await this.register(projectId, wav, `music-${track.id}.wav`);
-        const bed = { ...(typeof b['volume'] === 'number' && b['volume'] >= 0.02 && b['volume'] <= 1 ? { volume: b['volume'] } : {}), ...(typeof b['fadeInMs'] === 'number' ? { fadeInMs: b['fadeInMs'] } : {}), ...(typeof b['fadeOutMs'] === 'number' ? { fadeOutMs: b['fadeOutMs'] } : {}) };
+        const bed = { ...(typeof b['volume'] === 'number' && b['volume'] >= 0.02 && b['volume'] <= 1 ? { volume: b['volume'] } : {}), ...(typeof b['fadeInMs'] === 'number' ? { fadeInMs: b['fadeInMs'] } : {}), ...(typeof b['fadeOutMs'] === 'number' ? { fadeOutMs: b['fadeOutMs'] } : {}), ...(Array.isArray(b['gain']) && (b['gain'] as unknown[]).length ? { duckRatio: REELS_BED_DUCK_RATIO } : {}) };
         return { assetId, result: { assetId, durationMs, source: 'loop-library', instrumental: true, cc0: true, trackId: track.id, title: track.title, artist: track.artist, credit: track.credit, licence: MUSIC_LIBRARY_LICENCE.url }, ops: [musicBedOp(assetId, bed)] };
       }) };
     }
@@ -1166,3 +1178,24 @@ export function generatorsServiceOf(ctx: ServiceContext, opts?: GeneratorsOption
   let s = services.get(ctx); if (!s) { s = new GeneratorsService(ctx, opts); services.set(ctx, s); } return s;
 }
 
+
+/** The script of the newest prep of this recording that had one (its script lines, one per line); null when none had a script. */
+export function lastPrepScript(ctx: ServiceContext, projectId: string, voiceAssetId: string): string | null {
+  const rows = ctx.db.prepare('SELECT json FROM footage_analyses WHERE project_id = ? AND voice_asset_id = ? ORDER BY created_at DESC, id DESC LIMIT 20').all(projectId, voiceAssetId) as Array<{ json: string }>;
+  for (const r of rows) {
+    try {
+      const lines = (JSON.parse(r.json) as { lines?: Array<{ text?: unknown; source?: unknown }> }).lines ?? [];
+      const script = lines.filter((l) => l.source === 'script' && typeof l.text === 'string' && l.text.trim()).map((l) => String(l.text).trim());
+      if (script.length) return script.join(String.fromCharCode(10));
+    } catch { /* a damaged row: try the next */ }
+  }
+  return null;
+}
+
+/** The stored analysis was made with these script lines (whitespace and case ignored). */
+export function sameScript(lines: ReadonlyArray<{ text: string; source?: string }> | undefined, script: string): boolean {
+  const norm = (t: string) => t.toLowerCase().replace(/\s+/g, ' ').trim();
+  const stored = (lines ?? []).filter((l) => l.source === 'script').map((l) => norm(l.text));
+  const asked = analysis.splitScriptLines(script).map(norm);
+  return stored.length > 0 && stored.length === asked.length && stored.every((t, i) => t === asked[i]);
+}

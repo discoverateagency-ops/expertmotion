@@ -46,7 +46,7 @@ export interface DesignPick {
 export interface ItemsEdit { action: 'remove' | 'duplicate' | 'paste'; items: ItemRef[]; paste?: { atMs: number; entries: ClipboardEntry[] } }
 export type SplitKind = 'clip' | 'text' | 'image' | 'shape' | 'audio';
 export interface SplitEdit { atMs: number; items: Array<{ kind: SplitKind; id: string }> }
-export interface TransformEdit { kind: 'clip' | 'image' | 'shape'; id: string; x?: number; y?: number; scale?: number; rotation?: number }
+export interface TransformEdit { kind: 'clip' | 'image' | 'shape' | 'text' | 'video'; id: string; x?: number; y?: number; scale?: number; rotation?: number }
 export interface ElementEdit { kind: 'text' | 'image' | 'shape' | 'audio'; id: string; atMs?: number; durationMs?: number; trimBeforeMs?: number; layer?: number; move?: LayerMove }
 /**
  * FR-090 / FR-097: Output Settings that live outside the Composition Model (Project Settings, not an op). They are recorded in the
@@ -216,7 +216,9 @@ export function resolveTargets(pick: DesignPick, model: CompositionModelT): Resu
     }
     case 'transform': {
       const e = pick.transformEdit!;
-      const exists = e.kind === 'clip' ? v.some((c) => c.id === e.id) : model.tracks.overlay.some((o) => o.id === e.id && o.kind === e.kind);
+      // QA 2026-11-28 (click any element on the Player and drag it, CapCut-style): texts (move only) and video overlays too
+      const exists = e.kind === 'clip' ? v.some((c) => c.id === e.id) : e.kind === 'text' ? model.tracks.text.some((x) => x.id === e.id) : model.tracks.overlay.some((o) => o.id === e.id && o.kind === e.kind);
+      if (e.kind === 'text' && (e.scale !== undefined || e.rotation !== undefined)) return fail([issue('EM-2102', 'A text can only be moved here; change its size in the Text panel.', 'block', 'transformEdit')]);
       if (!exists) return fail([issue('EM-2203', `That ${e.kind} no longer exists.`, 'block', 'transformEdit.id')]);
       if (e.x === undefined && e.y === undefined && e.scale === undefined && e.rotation === undefined) return fail([issue('EM-2102', 'Nothing to change.', 'block', 'transformEdit')]);
       return ok({ targets: [{ kind: e.kind, id: e.id }], label: `${e.kind} position` });

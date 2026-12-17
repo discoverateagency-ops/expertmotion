@@ -12,3 +12,4 @@ export * from './sfx.js';
 export * from './orientation.js';
 export * from './emkit.js';
 export * from './emkit-retakes.js';
+export * from './face.js';

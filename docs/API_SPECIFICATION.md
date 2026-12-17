@@ -832,6 +832,14 @@ FR-128: the hardware module checks the data drive with one `statfs` call ~10 s a
 
 **R-182 `GET /diagnostics/codes?limit=50`** (FR-150) — response `{ items: Array<{ at: Iso, code: EmCode, source: 'render'|'generator'|'agent'|'log', ref: Id | null }> }`, newest first, de-duplicated by code + ref: failed Render Jobs, generator jobs and agent runs plus coded lines of the last two log files. Never message text or content.
 
+### 6.19 MCP façade (ADR-044)
+
+**R-190 `GET /mcp/status`** — response `{ enabled, allowApply, privateMode, available, client: { name, at } | null, exePath: string | null, bridgePath: string | null, tools: number }` for Penyedia AI ▸ Hubungkan Claude.
+
+**R-191 `POST /mcp/token/rotate`** — new MCP token, connection file rewritten; old clients get 401 until the bridge re-reads the file. Response `{ ok: true }`.
+
+**R-192 `POST /mcp`** (root, not under `/api/v1`) — MCP Streamable HTTP, JSON responses only (`GET` → 405). Bearer = the MCP token (`<dataDir>/mcp-token`). 403 JSON-RPC error `-32001` when `mcpEnabled` is off or Private Mode is on; 401 without the token; batches refused (400). Methods: `initialize` (protocol 2025-11-25 / 2025-06-18 / 2025-03-26 / 2024-11-05; capabilities `{tools:{listChanged:false}}`; `instructions` describe the workflow), `ping`, `tools/list`, `tools/call`; notifications → 202. Tools: `list_projects`, `get_editor_brief {projectId, request}` → `{baseVersion, instructions, envelope}`, `submit_plan {projectId, plan, request?}` → `{planId, status, steps, issues, correction?, repairs?, next}` (`isError` when not valid), `get_plan {planId}`, `apply_plan {planId, confirmDestructive?}`, `undo {projectId}`, `export_video {projectId, resolution?, fileName?}` → `{jobId}`, `export_status {jobId}` (the last four need `mcpAllowApply`, else `isError` EM-4502), and the Editor's read-only tools with `projectId` added (`composition_get`, `assets_list`, `assets_probe`, `catalogue_search`, `hardware_profile`, `project_settings_get`, `render_estimate`, `media_analysis_get`, `media_analyze`, `media_align`, `media_cutcheck`, `media_levels`, `media_retakes`, `composition_frames` → text + `image` content).
+
 ## 7. Server-Sent Events
 
 ### 7.1 Streams

@@ -1228,6 +1228,7 @@ export function createMockServer(opts: MockOptions = {}): MockServer {
     { provider: 'openai', enabled: false, priority: 'P1', termsUrl: 'https://openai.com/policies/terms-of-use', keyPattern: '^sk-[A-Za-z0-9_-]{20,}$', keyExample: 'sk-…' },
     { provider: 'anthropic', enabled: false, priority: 'P1', termsUrl: 'https://www.anthropic.com/legal/commercial-terms', keyPattern: '^sk-ant-[A-Za-z0-9_-]{20,}$', keyExample: 'sk-ant-…' },
     { provider: 'google', enabled: false, priority: 'P1', termsUrl: 'https://ai.google.dev/gemini-api/terms', keyPattern: '^AIza[0-9A-Za-z_-]{30,}$', keyExample: 'AIza…' },
+    { provider: 'meta', enabled: false, priority: 'P1', termsUrl: 'https://www.facebook.com/policies_center/', keyPattern: '^LLM_[0-9]+_[A-Za-z0-9_-]{8,}$', keyExample: 'LLM_123…_…' },
     { provider: 'custom', enabled: false, priority: 'P2', termsUrl: null, keyPattern: null, keyExample: null },
   ] }));
   r('POST', '/providers/validate', (_m, b) => {

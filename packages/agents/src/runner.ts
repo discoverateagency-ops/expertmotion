@@ -5,7 +5,7 @@ import { prompts } from './prompt-store.js';
 import { parseModelReply, validatePlan, extractJson, type PlanContext } from './plan.js';
 import { normalizeModelReply, presetParamShape } from './plan-normalize.js';
 import { listPresets } from '@expertmotion/catalogue';
-import { BrainstormTurn, normalizeProposedIntents, type EditPlanT } from './schemas.js';
+import { BRAINSTORM_REPLY_MAX_CHARS, BrainstormTurn, normalizeProposedIntents, type EditPlanT } from './schemas.js';
 import type { RewriteEnvelope } from './envelope.js';
 import { SYSTEM_DYNAMIC_MARK, type ChatActivity, type ChatImage, type ChatMessage, type ChatProvider, type ChatRequest, type ChatUsage, type ToolCall, type ToolResultPart, type WebSource } from './providers.js';
 import { mergeSources, researchPromptBlock, sourcesOfToolCalls, type ResearchConfig } from './research.js';
@@ -29,6 +29,8 @@ export type RunPhase = 'reading' | 'planning' | 'checking' | 'correcting' | 'too
 export interface RunProgress { phase: RunPhase; attempt?: number; of?: number; tool?: string; waitMs?: number;
   /** FR-216: what web.search looks for / which page web.fetch reads ("Mencari di internet: <query>…"). */ query?: string; url?: string;
   /** FR-312: the first composition time `composition.frames` looks at, as m:ss ("Melihat pratinjau: 0:12"); absent = the scene middles. */ at?: string }
+/** How often a Diskusi reply cut by the output limit is continued (finish 'length'). */
+export const MAX_LENGTH_CONTINUATIONS = 2;
 /** Output budget of one Editor plan reply: reasoning models count their thinking here, and a 5-scene plan is ~2–3k tokens. */
 export const EDITOR_MAX_TOKENS = 8192;
 /**
@@ -232,15 +234,17 @@ export async function runEditorAgent(env: RewriteEnvelope, provider: ChatProvide
   let lockedRetryUsed = false; let lastText: string | undefined; let toolRounds = 0;
   const fail = (error: EmError, attempts: number, text?: string): EditorRunFailure => ({ ok: false, error, attempts, usage, toolCalls, ...(text ? { lastText: text } : {}), diagnostics: { ...diag, attempts, toolRounds } });
   progress({ phase: 'reading' });
+  let goalShown = false;
   for (let attempt = 0; attempt <= maxCorrections + 1; attempt++) {
     let text: string;
     progress(attempt === 0 ? { phase: 'planning' } : { phase: 'correcting', attempt: attempt + 1, of: replies });
     // FR-084: the plan's goal streams while the model writes it (first attempt only, so a correction never repeats it).
     // Later attempts still stream (a silent stream is the timeout, not the whole answer time) but show nothing.
-    const streamer = o.onDelta && attempt === 0 ? new ReplyStreamer('goal') : null;
+    // Reels 59 QA: a tool round inside the first attempt started a second goal stream, glued to the first ("…penutup.Saya bangun …").
+    const streamer = o.onDelta && attempt === 0 && !goalShown ? new ReplyStreamer('goal') : null;
     const co: RunOptions = { maxTokens: EDITOR_MAX_TOKENS, ...o }; delete co.onDelta;
     co.onProgress = (p) => progress(p.phase === 'waiting' ? p : { phase: attempt === 0 ? 'planning' : 'correcting', attempt: attempt + 1, of: replies });
-    if (streamer) co.onDelta = (d: string) => { const v = streamer.push(d); if (v) o.onDelta!(v); };
+    if (streamer) co.onDelta = (d: string) => { const v = streamer.push(d); if (v) { goalShown = true; o.onDelta!(v); } };
     else if (o.onDelta) co.onDelta = () => { /* streamed for liveness only */ };
     let finishReason: string | undefined; let r: CallResult;
     const extra = { ...(specs ? { tools: specs, toolChoice: toolRounds >= MAX_TOOL_ROUNDS ? 'none' as const : 'auto' as const } : {}), onActivity: activityProgress(progress, EDITOR_TOOL_NAMES), ...(web ? { webResearch: web } : {}) };
@@ -370,7 +374,7 @@ export async function runBrainstorm(history: ChatMessage[], contextBlock: unknow
   const lastUser = messages.map((m) => m.role).lastIndexOf('user');
   if (o.images?.length && lastUser >= 0) messages[lastUser] = { ...messages[lastUser]!, images: o.images };
   const progress = (p: RunProgress) => { try { o.onProgress?.(p); } catch { /* UI hint only */ } };
-  let rounds = 0; let forced = false; let shownAny = false;
+  let rounds = 0; let forced = false; let shownAny = false; let continued = 0; let partial = '';
   try {
     for (;;) {
       // Each round streams its visible prose; a later round starts on a new paragraph in the live bubble.
@@ -419,7 +423,16 @@ export async function runBrainstorm(history: ChatMessage[], contextBlock: unknow
         messages.push({ role: 'assistant', content: r.text }, { role: 'user', content: 'No more tool calls. Answer the Creator now with the BrainstormTurn JSON only (reply, optional proposedIntents / questions).' });
         continue;
       }
-      const turn = parseBrainstormReply(r.text);
+      // Reels 59 QA: a long reply that hit the output limit (finish 'length'; reasoning models count their thinking there) was shown
+      // as if complete. The model is asked to continue where it stopped (at most twice); the pieces form one reply.
+      if (r.finishReason === 'length' && continued < MAX_LENGTH_CONTINUATIONS) {
+        continued++;
+        partial += parseBrainstormReply(r.text).reply;
+        messages.push({ role: 'assistant', content: r.text }, { role: 'user', content: 'Your answer was cut off by the length limit. Continue exactly where it stopped, without repeating anything already written, as BrainstormTurn JSON whose reply holds only the continuation.' });
+        continue;
+      }
+      const last = parseBrainstormReply(r.text);
+      const turn = partial ? { ...last, reply: (partial + last.reply).slice(0, BRAINSTORM_REPLY_MAX_CHARS) } : last;
       return { ok: true, turn, usage, toolCalls, summary: w.summary, sources: mergeSources([...cited, sourcesOfToolCalls(toolCalls)]),
         webQueries: [...new Set([...queries, ...toolCalls.filter((c) => c.name === 'web.search' && c.ok).map((c) => String((c.input as { query?: unknown })?.query ?? ''))].filter(Boolean))].slice(0, 10), ...(notice ? { researchNotice: notice } : {}) };
     }
@@ -436,7 +449,7 @@ type BrainstormTurnT = ReturnType<typeof BrainstormTurn.parse>;
 export function parseBrainstormReply(text: string): BrainstormTurnT {
   const r = extractReplyText(text);
   const json = r.json ?? (() => { const j = extractJson(text); return j && typeof j === 'object' && !Array.isArray(j) ? j as Record<string, unknown> : undefined; })();
-  const reply = (r.text || (json ? '' : stripToolMarkup(text).trim())).slice(0, 4000);
+  const reply = (r.text || (json ? '' : stripToolMarkup(text).trim())).slice(0, BRAINSTORM_REPLY_MAX_CHARS);
   const turn: BrainstormTurnT = { reply };
   if (json) {
     const shape = BrainstormTurn.shape;

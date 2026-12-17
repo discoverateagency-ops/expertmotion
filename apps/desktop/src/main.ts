@@ -233,7 +233,7 @@ async function startService(): Promise<void> {
     });
   });
 
-  proc.postMessage(buildBootstrap({ token, port, dataDir: layout.root, dbKeyHex, promptKeyHalf: PROMPT_HALF_B, videosDir: videosFolder() }));
+  proc.postMessage(buildBootstrap({ token, port, dataDir: layout.root, dbKeyHex, promptKeyHalf: PROMPT_HALF_B, videosDir: videosFolder(), exePath: process.execPath }));
   proc.on('exit', (code) => onServiceExit(code));
 
   try {

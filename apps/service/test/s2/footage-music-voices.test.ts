@@ -13,7 +13,7 @@ import { createAssetsModule } from '../../src/modules/assets.js';
 import { createModelsModule } from '../../src/modules/models.js';
 import { createGeneratorsModule } from '../../src/modules/generators.js';
 import { createEgress } from '../../src/services/egress.js';
-import { generatorsServiceOf, musicBedOp, type GeneratorEngines } from '../../src/s2/generators-service.js';
+import { generatorsServiceOf, musicBedOp, REELS_BED_DUCK_RATIO, type GeneratorEngines } from '../../src/s2/generators-service.js';
 import { modelsServiceOf } from '../../src/s2/models-service.js';
 import { musicLibraryOf } from '../../src/s2/music-library-service.js';
 import { voicesServiceOf } from '../../src/s2/voices-service.js';
@@ -98,6 +98,7 @@ describe.skipIf(!hasFfmpeg)('footage read, music plan step, more voices (2026-10
     const layer = s.heads.get(pid)!.model.tracks.audio.find((a) => a.role === 'bed')!;
     expect(layer.ducking).toMatchObject({ presetId: 'preset:audio.duck-voice', params: { volume: 0.25, duckTo: 0.088 } });
     expect(musicBedOp('A1').args).toMatchObject({ volume: 0.2, duckingParams: { volume: 0.2, duckTo: 0.07 } });
+    expect(musicBedOp('A1', { volume: 0.3, duckRatio: REELS_BED_DUCK_RATIO }).args).toMatchObject({ duckingParams: { volume: 0.3, duckTo: 0.24 } });   // QA 2026-11-28: a Reels bed (gain lifts) dips only to 80 %
   });
   // Real network + real FreePD track (opt-in: EM_REAL_MUSIC=1): download through download.ts with the pinned sha256, loop / fade
   // with the real FFmpeg, one ducked bed. Run once on the shared server for Entry 34 (process.md); skipped in verify.sh.
@@ -116,6 +117,13 @@ describe.skipIf(!hasFfmpeg)('footage read, music plan step, more voices (2026-10
     expect(bed.ducking?.presetId).toBe('preset:audio.duck-voice');
     console.log(JSON.stringify({ realMusic: { track: t.id, title: t.title, bytes: t.bytes, assetDurationMs: s.ctx.hooks.assetFacts(pid).find((a) => a.id === bed.assetId)?.durationMs, ducking: bed.ducking } }));
   }, 120_000);
+  it('QA 2026-11-28: an agent trackId given as a title or near id resolves to a library track (no silent music failure)', () => {
+    const lib = musicLibraryOf(s.ctx);
+    expect(lib.resolve('honor-bound')?.id).toBe('honor-bound');
+    expect(lib.resolve('Honor Bound')?.id).toBe('honor-bound');
+    expect(lib.resolve('Beat One')?.id).toBe('beat-one');
+    expect(lib.resolve('beat_one')?.id).toBe('beat-one');
+  });
   it('FR-267: Supertonic speakers are local voices (speaker index + language reach the engine)', async () => {
     const list = await voicesServiceOf(s.ctx).list('id');
     const st = list.filter((v) => v.modelKey === 'supertonic-3-int8');

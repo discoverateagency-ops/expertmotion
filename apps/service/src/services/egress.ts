@@ -1,6 +1,6 @@
 // Single egress module (ARCHITECTURE §9, SEC-080…088, MCP_AND_TOOLING §5.6): the ONLY place that may call fetch towards the
 // internet. Every call names its purpose and is checked against that purpose's allow-list (SEC-082):
-//   provider        openrouter.ai, api.openai.com, api.anthropic.com, generativelanguage.googleapis.com + the host of a saved
+//   provider        openrouter.ai, api.openai.com, api.anthropic.com, generativelanguage.googleapis.com, api.meta.ai + the host of a saved
 //                   custom (OpenRouter-compatible) base URL — https, a hostname, never an IP literal or localhost
 //   model-download  the model hosts of the signed registry (LOCAL_AI_MODELS §3): exactly the Operator model CDN host when the
 //                   build has one (services/model-cdn.ts, SEC-071), the built-in Hugging Face/GitHub list otherwise
@@ -25,7 +25,7 @@ import zlib from 'node:zlib';
 import { EmError } from '@expertmotion/shared';
 import { modelCdnHost } from './model-cdn.js';
 
-export const PROVIDER_HOSTS = ['openrouter.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com'] as const;
+export const PROVIDER_HOSTS = ['openrouter.ai', 'api.openai.com', 'api.anthropic.com', 'generativelanguage.googleapis.com', 'api.meta.ai'] as const;
 export const MODEL_HOSTS = ['huggingface.co', 'cdn-lfs.huggingface.co', 'cas-bridge.xethub.hf.co', 'hf.co', 'github.com', 'objects.githubusercontent.com'] as const;   // hf.co: Hugging Face's regional download CDN (<x>.cdn.hf.co)
 export const LICENCE_HOSTS = [] as const;
 /** SEC-135 (FR-246): cloud text-to-speech hosts. Audio answers are larger than chat answers, so they get their own cap. */
@@ -54,6 +54,9 @@ export const PROVIDER_TOTAL_TIMEOUT_MS = 120_000;
  *  Reasoning models (free tiers especially) think for minutes while the stream stays alive. */
 export const PROVIDER_STREAM_TOTAL_TIMEOUT_MS = 360_000;
 export const PROVIDER_STREAM_IDLE_TIMEOUT_MS = 90_000;
+/** Silence allowed before the FIRST chunk of a stream: reasoning models that do not stream their thinking (Meta Muse: reasoning is
+ *  redacted, no keep-alive) send nothing until they answer; measured 69 s on a short prompt, minutes on agent-sized prompts. */
+export const PROVIDER_STREAM_FIRST_CHUNK_TIMEOUT_MS = 300_000;
 export const PROVIDER_MAX_REDIRECTS = 3;
 
 export interface Egress {
@@ -271,7 +274,8 @@ export function createEgress(opts: {
       return impl(input, { ...(init ?? {}), redirect: 'manual' });           // the caller follows hops (each through here)
     }
     // provider: total timeout, manual redirects re-checked per hop, capped body
-    // Until the headers arrive: 120 s. A streamed answer then gets the stream bounds (total 6 min, 90 s idle) instead.
+    // Until the headers arrive: 120 s. A streamed answer then gets the stream bounds (total 6 min, 5 min before the first chunk, then
+    // 90 s idle) instead.
     const limit = new AbortController();
     const timeoutErr = () => Object.assign(new Error('The operation timed out'), { name: 'TimeoutError' });
     let timer = setTimeout(() => limit.abort(timeoutErr()), PROVIDER_TOTAL_TIMEOUT_MS); timer.unref?.();
@@ -295,8 +299,8 @@ export function createEgress(opts: {
     if (streaming) {
       clearTimeout(timer);
       const total = setTimeout(() => limit.abort(timeoutErr()), PROVIDER_STREAM_TOTAL_TIMEOUT_MS); total.unref?.();
-      const idle = () => { clearTimeout(timer); timer = setTimeout(() => limit.abort(timeoutErr()), PROVIDER_STREAM_IDLE_TIMEOUT_MS); timer.unref?.(); };
-      idle(); onChunk = idle;
+      const idle = (ms = PROVIDER_STREAM_IDLE_TIMEOUT_MS) => { clearTimeout(timer); timer = setTimeout(() => limit.abort(timeoutErr()), ms); timer.unref?.(); };
+      idle(PROVIDER_STREAM_FIRST_CHUNK_TIMEOUT_MS); onChunk = () => idle();
       limit.signal.addEventListener('abort', () => { clearTimeout(total); clearTimeout(timer); }, { once: true });
       init?.signal?.addEventListener('abort', () => { clearTimeout(total); clearTimeout(timer); }, { once: true });
     }

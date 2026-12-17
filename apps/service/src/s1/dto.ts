@@ -76,7 +76,7 @@ export const DesignPickInput = z.object({
   /** ADR-028 / FR-179: cut at the playhead (op:element.split per listed item that contains atMs; empty list = the clip under the playhead). */
   splitEdit: z.object({ atMs: z.number().int().min(0), items: z.array(z.object({ kind: z.enum(['clip', 'text', 'image', 'shape', 'audio']), id: z.string().min(1).max(64) }).strict()).max(50) }).strict().optional(),
   /** ADR-028 / FR-180: Player handles / Inspector fields (op:element.setTransform). */
-  transformEdit: z.object({ kind: z.enum(['clip', 'image', 'shape']), id: z.string().min(1).max(64), x: z.number().min(-2).max(2).optional(), y: z.number().min(-2).max(2).optional(),
+  transformEdit: z.object({ kind: z.enum(['clip', 'image', 'shape', 'text', 'video']), id: z.string().min(1).max(64), x: z.number().min(-2).max(2).optional(), y: z.number().min(-2).max(2).optional(),
     scale: z.number().min(0.05).max(20).optional(), rotation: z.number().min(-360).max(360).optional() }).strict().optional(),
   /** ADR-031 / FR-192 / FR-193: Delete or Duplicate Timeline items (one op per item, one Composition Version). Effect ids are `<clipId>|<presetId>`. */
   /** FR-256: `paste` carries in-app clipboard snapshots (untrusted: ≤ 50 entries, add ops of their kind only, ≤ 64 KB; applyOperations validates the args). */
@@ -147,7 +147,7 @@ export function checkpointDto(r: CheckpointRow, durationMs: number, file?: { byt
 export function planDto(r: PlanRow, opts: { withOps?: boolean } = {}) {
   const p = JSON.parse(r.plan_json) as EditPlanT;
   const steps = opts.withOps === false ? p.steps.map((s) => ({ ...s, ops: [], opCount: s.ops.length })) : p.steps.map((s) => ({ ...s, opCount: s.ops.length }));
-  return { ...p, steps, id: r.id, status: r.status, origin: r.origin, baseVersionId: r.base_version_id, agentRunId: r.agent_run_id,
+  return { ...p, steps, id: r.id, status: r.status, origin: p.origin === 'external' ? 'external' as const : r.origin, baseVersionId: r.base_version_id, agentRunId: r.agent_run_id,
     intentIds: r.intent_ids_json ? (JSON.parse(r.intent_ids_json) as string[]) : [], createdAt: r.created_at, updatedAt: r.updated_at,
     // FR-086: the execution result summary so a reopened Editor thread shows "3 added, 1 modified" and the version hash.
     result: r.result_json ? resultSummary(JSON.parse(r.result_json) as { ok: boolean; toVersion?: string; appliedOps: number; diff?: Array<{ change: 'added' | 'removed' | 'modified' }> }) : null };

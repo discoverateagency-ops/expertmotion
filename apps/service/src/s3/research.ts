@@ -1,8 +1,9 @@
 // Internet research for the agents (FR-216 … FR-218, SEC-140 … SEC-143, AI_WORKFLOW §8.2, ADR-033).
 //  - availability: setting "Izinkan riset internet" (`webResearch`, default on), Private Mode (blocks everything), provider;
 //  - Anthropic: provider-native web_search / web_fetch server tools (adapters.ts), nothing runs here;
-//  - OpenAI / Gemini / OpenRouter: the client tool web.search runs one search request on the SAME connection's search feature
-//    (OpenAI gpt-5-search-api with web_search_options, Gemini google_search grounding, OpenRouter's web plugin), so no extra
+//  - OpenAI / Gemini / OpenRouter / Meta: the client tool web.search runs one search request on the SAME connection's search feature
+//    (OpenAI gpt-5-search-api with web_search_options, Gemini google_search grounding, OpenRouter's web plugin, Meta Responses
+//    web_search), so no extra
 //    account is needed; web.fetch reads a page through the egress module (purpose research: public https hosts only, private
 //    addresses refused, 4 MB, 20 s), HTML → text, PDF → text (doc-extract), ≤ 20 000 characters, only URLs the Creator wrote
 //    or research returned (exfiltration guard, like Anthropic's web fetch);
@@ -223,6 +224,22 @@ export async function providerSearch(p: ProviderKindT, key: string, model: strin
       const sources = (c?.groundingMetadata?.groundingChunks ?? []).flatMap((g) => (typeof g.web?.uri === 'string' ? [{ url: g.web.uri, ...(typeof g.web.title === 'string' ? { title: g.web.title } : {}), cited: true }] : []));
       const queries = Array.isArray(c?.groundingMetadata?.webSearchQueries) ? (c!.groundingMetadata!.webSearchQueries as unknown[]).map(String) : undefined;
       return { summary, sources, ...(queries ? { queries } : {}) };
+    }
+    case 'meta': {          // dev.meta.ai/docs/search-grounding: Responses API only (Chat Completions has none): tools [{type:'web_search'}];
+      // the answer is output[type=message].content[type=output_text].text, citations its annotations[type=url_citation]{url,title}.
+      // The model decides whether to search, so an answer without sources is possible.
+      if (!/^[A-Za-z0-9._-]+$/.test(model)) throw new EmError('EM-4004', 'This model is not available from the provider.');
+      const j = await postJson(fetchFn, 'https://api.meta.ai/v1/responses', { Authorization: `Bearer ${key}` }, { model, input: prompt, tools: [{ type: 'web_search' }], store: false }, signal);
+      type Part = { type?: unknown; text?: unknown; annotations?: Array<{ type?: unknown; url?: unknown; title?: unknown }> };
+      // Live API 2026-11-26: a searching answer has several message items (progress narration between the searches, then the
+      // answer), so the summary is the LAST message's text; citations are collected from all of them.
+      const messages = ((j['output'] as Array<{ type?: unknown; content?: Part[] }> | undefined) ?? []).filter((o) => o?.type === 'message');
+      const textOf = (m: { content?: Part[] } | undefined) => (m?.content ?? []).filter((c) => c?.type === 'output_text').map((c) => String(c.text ?? '')).join('');
+      const parts = messages.flatMap((o) => o.content ?? []).filter((c) => c?.type === 'output_text');
+      const summary = textOf(messages[messages.length - 1]).trim();
+      const seen = new Set<string>();
+      const sources = parts.flatMap((c) => c.annotations ?? []).flatMap((a) => (a?.type === 'url_citation' && typeof a.url === 'string' && !seen.has(a.url) && seen.add(a.url) ? [{ url: a.url, ...(typeof a.title === 'string' ? { title: a.title } : {}), cited: true }] : []));
+      return { summary, sources };
     }
     default: throw new EmError('EM-4404', 'This AI provider offers no web search.');
   }

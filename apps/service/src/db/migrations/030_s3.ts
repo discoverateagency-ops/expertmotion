@@ -108,4 +108,27 @@ CREATE TABLE IF NOT EXISTS research_keys (
   created_at   TEXT NOT NULL, updated_at TEXT NOT NULL
 );
 ` },
+  // Meta Model API connections (Muse models): the provider CHECK list grows, so provider_connections is rebuilt with every row
+  // kept. model_assignments, agent_runs, provider_defaults and project_connection_budgets reference it by name, so the rebuild runs
+  // with foreign keys off (no cascade on the DROP) and the references are checked before commit (Migration.foreignKeysOff).
+  { version: 36, name: 's3_provider_meta', foreignKeysOff: true, sql: `
+CREATE TABLE provider_connections_new (
+  id             TEXT PRIMARY KEY,
+  provider       TEXT NOT NULL CHECK(provider IN ('openrouter','openai','anthropic','google','meta','custom')),
+  label          TEXT NOT NULL,
+  base_url       TEXT,
+  secret_enc     BLOB NOT NULL,
+  secret_hint    TEXT NOT NULL,
+  status         TEXT NOT NULL CHECK(status IN ('unvalidated','valid','invalid')),
+  validated_at   TEXT,
+  models_json    TEXT CHECK(models_json IS NULL OR json_valid(models_json)),
+  models_fetched_at TEXT,
+  budget_month_usd REAL,
+  created_at     TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+INSERT INTO provider_connections_new (id, provider, label, base_url, secret_enc, secret_hint, status, validated_at, models_json, models_fetched_at, budget_month_usd, created_at, updated_at)
+  SELECT id, provider, label, base_url, secret_enc, secret_hint, status, validated_at, models_json, models_fetched_at, budget_month_usd, created_at, updated_at FROM provider_connections;
+DROP TABLE provider_connections;
+ALTER TABLE provider_connections_new RENAME TO provider_connections;
+` },
 ];

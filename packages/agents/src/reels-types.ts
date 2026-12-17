@@ -3,11 +3,15 @@
 // @expertmotion/models, so the Service passes the stored analysis as plain data and TypeScript checks the shape here.
 import type { SfxKind } from './auto-motion-spec.js';
 
-export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number }
+export interface TimedWord { text: string; fromMs: number; toMs: number; conf?: number;
+  /** a script word nobody heard in the take: its time is estimated between its neighbours, never heard (Reels 59 QA) */
+  unheard?: true }
 /** One kept take of a script line: recording time = master time (the master is the camera shifted by the sync offset). */
 export interface AnalysisCut {
   id: string; lineIndex?: number; startMs: number; endMs: number; text: string; words: TimedWord[];
   quietStartDb?: number; quietEndDb?: number; coverage?: number; confidence?: 'ok' | 'low' | 'weak';
+  /** QA 2026-11-28: the face centre the prep measured in this cut (fractions of the master frame). */
+  face?: { x: number; y: number };
 }
 export interface AnalysisDropped { startMs: number; endMs: number; text: string; reason: string; lineIndex?: number }
 /** What the composer and the envelope need from a FootageAnalysis (every other field is passed through untouched). */

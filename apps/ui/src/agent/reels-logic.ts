@@ -24,7 +24,12 @@ export const fmtMs = (ms: number): string => {
 };
 
 /** A Diskusi answer that ends with the PRD's closing line "PRD siap." (SYSTEM_PROMPT P-1) offers "Setujui & kirim ke Editor". */
-export const prdReady = (text: string): boolean => /PRD siap\.?\s*$/i.test(text.trim());
+/**
+ * The PRD's closing line "PRD siap." (Reels 59 QA: Muse Wonder wrote "PRD siap. Silakan periksa — kalau setuju, bilang 'oke'…" and the
+ * approve button never showed). It counts as its own sentence in the last 400 characters: at a line start or after a sentence end,
+ * followed by the end, a new line or another sentence — never inside a question such as "PRD siap? belum".
+ */
+export const prdReady = (text: string): boolean => /(^|\n|[.!:]\s+)(\*\*)?PRD siap(\.|\*\*|\s*$)/i.test(text.trim().slice(-400)) && !/PRD siap\?/i.test(text.trim().slice(-400));
 
 /** The channel profile names a vertical format (Reels / Shorts / TikTok / 9:16) → 9:16; a landscape one (YouTube / 16:9) → 16:9; else null. */
 export function channelProfileRatio(profile: string | null | undefined): Ratio | null {
@@ -56,8 +61,11 @@ export const cutsTotalMs = (analysis: Pick<FootageAnalysisDto, 'cuts'> | null | 
 export const sheetGrid = (count: number): { cols: number; rows: number } => { const cols = Math.max(1, Math.ceil(Math.sqrt(Math.max(1, count)))); return { cols, rows: Math.max(1, Math.ceil(count / cols)) }; };
 
 /** The first ready video and audio Assets of a project ("Siapkan rekaman" needs both). */
+/** The name the prep job gives the synced master asset ("<name> · master", with or without a file extension). */
+export const MASTER_NAME = /· master(\.[a-z0-9]{2,4})?$/i;
 export function footagePair(assets: ReadonlyArray<{ id: string; kind: string; status: string; name: string; missing?: boolean }>, preferIds: readonly string[] = []): { video: string; audio: string } | null {
-  const ready = assets.filter((a) => a.status === 'ready' && !a.missing && !/· master$/.test(a.name));
+  // Reels 59 QA: the made master is named "Reels-59 · master.mp4" (with its extension), which `/· master$/` never matched.
+  const ready = assets.filter((a) => a.status === 'ready' && !a.missing && !MASTER_NAME.test(a.name));
   const pick = (kind: string) => ready.find((a) => a.kind === kind && preferIds.includes(a.id)) ?? ready.find((a) => a.kind === kind);
   const video = pick('video'), audio = pick('audio');
   return video && audio ? { video: video.id, audio: audio.id } : null;

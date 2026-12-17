@@ -16,7 +16,7 @@ import { BackgroundLayer, VideoDim, blurredImageAssetId } from '../presets/backg
 import { SHAPES } from '../presets/shapes.js';
 import { TextElement } from '../presets/text.js';
 import { CaptionPageView } from '../presets/captions.js';
-import { clipTransformStyle, clipZoomScale, focusTransform, graphicsZoomAt, overlayTransform } from '../transform.js';
+import { clipTransformStyle, clipZoomScale, focusLayout, focusTransform, graphicsZoomAt, overlayTransform } from '../transform.js';
 import { duckedVolume } from '../audio-duck.js';
 import { gainMultiplier } from '../audio-gain.js';
 
@@ -171,11 +171,12 @@ const OverlayVideoView: React.FC<{ element: OverlayVideoT; urls: AssetUrls; w: n
   const { fps } = useVideoConfig();
   const radius = element.shape === 'circle' ? '50%' : `${Math.round((element.radius ?? 0) * u * 100) / 100}px`;
   const ring = element.ring && element.ring.widthU > 0 ? `0 0 0 ${Math.round(element.ring.widthU * u * 100) / 100}px ${element.ring.colour}` : undefined;
-  const tf = focusTransform(element.focus, w, h, urls.width, urls.height);
+  const layout = focusLayout(element.focus, w, h, urls.width, urls.height);                // exact: full cover size, focus centred, never uncovers
+  const tf = layout ? '' : focusTransform(element.focus, w, h, urls.width, urls.height);
   const src = quality === 'draft' && urls.proxy ? urls.proxy : urls.playable;
   return (
-    <div data-em-bubble={element.shape} style={{ width: '100%', height: '100%', borderRadius: radius, overflow: 'hidden', backgroundColor: '#000', ...(ring ? { boxShadow: ring } : {}) }}>
-      <Video src={src} trimBefore={framesOf(element.trimBeforeMs, fps)} muted={element.muted} volume={element.muted ? 0 : 1} objectFit="cover" style={{ width: '100%', height: '100%', ...(tf ? { transform: tf, transformOrigin: '50% 50%' } : {}) }} />
+    <div data-em-bubble={element.shape} style={{ position: 'relative', width: '100%', height: '100%', borderRadius: radius, overflow: 'hidden', backgroundColor: '#000', ...(ring ? { boxShadow: ring } : {}) }}>
+      <Video src={src} trimBefore={framesOf(element.trimBeforeMs, fps)} muted={element.muted} volume={element.muted ? 0 : 1} objectFit="cover" style={layout ?? { width: '100%', height: '100%', ...(tf ? { transform: tf, transformOrigin: '50% 50%' } : {}) }} />
     </div>
   );
 };
