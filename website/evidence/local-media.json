@@ -1,0 +1,10 @@
+{
+  "fixtureOnly": true,
+  "folder": "dist-qa-media-OI0ixx",
+  "videoCount": 3,
+  "fallbackPanelsWithoutJs": 2,
+  "captionLanguage": "id",
+  "videoObject": true,
+  "videoSitemap": true,
+  "unapprovedAndUnreleasedHidden": true
+}
