@@ -1,0 +1,470 @@
+[
+  {
+    "url": "http://expertmotion.biz.id/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 16546
+  },
+  {
+    "url": "http://expertmotion.biz.id/fitur?ref=prd10&uji=1",
+    "status": 307,
+    "location": "/fitur/?ref=prd10&uji=1",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "http://expertmotion.biz.id/fitur/?ref=prd10",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19510
+  },
+  {
+    "url": "https://expertmotion.biz.id/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 16546
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/css/style.css?v=10",
+    "status": 200,
+    "location": null,
+    "contentType": "text/css",
+    "encodedLength": null,
+    "bytes": 21597
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/fonts/inter.woff2?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "font/woff2",
+    "encodedLength": "48256",
+    "bytes": 48256
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/fonts/jetbrains-mono-latin-500.woff2?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "font/woff2",
+    "encodedLength": "21832",
+    "bytes": 21832
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/ai-slop-video-full-ai-sepi-views.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4617
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/apa-itu-mcp-hubungkan-claude-ke-expertmotion.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4712
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/bayar-sekali-vs-langganan-aplikasi-edit-video.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4691
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/cara-edit-video-talking-head-otomatis.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4646
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/paket-motion-dan-sisipan-cerita.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4650
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/blog/pilih-ai-untuk-edit-video-claude-chatgpt-gemini.svg?v=1",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 4645
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/brand/expertmotion-lime.svg",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 15896
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/brand/icon-192.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "7817",
+    "bytes": 7817
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/brand/icon-512.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "26742",
+    "bytes": 26742
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/og-default.png?v=3",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "42344",
+    "bytes": 42344
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/ai-slop-video-full-ai-sepi-views.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "29903",
+    "bytes": 29903
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/apa-itu-mcp-hubungkan-claude-ke-expertmotion.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "33231",
+    "bytes": 33231
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/bayar-sekali-vs-langganan-aplikasi-edit-video.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "30969",
+    "bytes": 30969
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/beranda.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "30167",
+    "bytes": 30167
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/blog.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "23020",
+    "bytes": 23020
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/cara-edit-video-talking-head-otomatis.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "29342",
+    "bytes": 29342
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/fitur.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "21600",
+    "bytes": 21600
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/harga.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "23208",
+    "bytes": 23208
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/mulai.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "23914",
+    "bytes": 23914
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/paket-motion-dan-sisipan-cerita.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "30881",
+    "bytes": 30881
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/img/share/pilih-ai-untuk-edit-video-claude-chatgpt-gemini.png",
+    "status": 200,
+    "location": null,
+    "contentType": "image/png",
+    "encodedLength": "30738",
+    "bytes": 30738
+  },
+  {
+    "url": "https://expertmotion.biz.id/assets/js/main.js?v=10",
+    "status": 200,
+    "location": null,
+    "contentType": "application/javascript",
+    "encodedLength": null,
+    "bytes": 7971
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog",
+    "status": 307,
+    "location": "/blog/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog.html",
+    "status": 307,
+    "location": "/blog/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 11022
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/ai-slop-video-full-ai-sepi-views/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19238
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/apa-itu-mcp-hubungkan-claude-ke-expertmotion/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19296
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/bayar-sekali-vs-langganan-aplikasi-edit-video/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19133
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/cara-edit-video-talking-head-otomatis/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 18938
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/paket-motion-dan-sisipan-cerita/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 18857
+  },
+  {
+    "url": "https://expertmotion.biz.id/blog/pilih-ai-untuk-edit-video-claude-chatgpt-gemini/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19067
+  },
+  {
+    "url": "https://expertmotion.biz.id/favicon.ico?v=3",
+    "status": 200,
+    "location": null,
+    "contentType": "application/octet-stream",
+    "encodedLength": "95080",
+    "bytes": 95080
+  },
+  {
+    "url": "https://expertmotion.biz.id/favicon.svg?v=3",
+    "status": 200,
+    "location": null,
+    "contentType": "image/svg+xml",
+    "encodedLength": null,
+    "bytes": 1452
+  },
+  {
+    "url": "https://expertmotion.biz.id/fitur",
+    "status": 307,
+    "location": "/fitur/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/fitur?ref=prd10&uji=1",
+    "status": 307,
+    "location": "/fitur/?ref=prd10&uji=1",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/fitur.html",
+    "status": 307,
+    "location": "/fitur/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/fitur/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 19510
+  },
+  {
+    "url": "https://expertmotion.biz.id/halaman-tidak-ada-prd10/",
+    "status": 404,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 7063
+  },
+  {
+    "url": "https://expertmotion.biz.id/harga",
+    "status": 307,
+    "location": "/harga/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/harga?ref=prd10",
+    "status": 307,
+    "location": "/harga/?ref=prd10",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/harga.html",
+    "status": 307,
+    "location": "/harga/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/harga/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 17328
+  },
+  {
+    "url": "https://expertmotion.biz.id/index.html",
+    "status": 307,
+    "location": "/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/index.html?ref=prd10",
+    "status": 307,
+    "location": "/?ref=prd10",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/llms.txt",
+    "status": 200,
+    "location": null,
+    "contentType": "text/plain",
+    "encodedLength": null,
+    "bytes": 2995
+  },
+  {
+    "url": "https://expertmotion.biz.id/offer.json",
+    "status": 200,
+    "location": null,
+    "contentType": "application/json",
+    "encodedLength": null,
+    "bytes": 201
+  },
+  {
+    "url": "https://expertmotion.biz.id/panduan/mulai",
+    "status": 307,
+    "location": "/panduan/mulai/",
+    "contentType": null,
+    "encodedLength": "0",
+    "bytes": 0
+  },
+  {
+    "url": "https://expertmotion.biz.id/panduan/mulai/",
+    "status": 200,
+    "location": null,
+    "contentType": "text/html",
+    "encodedLength": null,
+    "bytes": 8667
+  },
+  {
+    "url": "https://expertmotion.biz.id/robots.txt",
+    "status": 200,
+    "location": null,
+    "contentType": "text/plain",
+    "encodedLength": null,
+    "bytes": 460
+  },
+  {
+    "url": "https://expertmotion.biz.id/site.webmanifest?v=3",
+    "status": 200,
+    "location": null,
+    "contentType": "application/manifest+json",
+    "encodedLength": null,
+    "bytes": 553
+  },
+  {
+    "url": "https://expertmotion.biz.id/sitemap.xml",
+    "status": 200,
+    "location": null,
+    "contentType": "application/xml",
+    "encodedLength": null,
+    "bytes": 1315
+  },
+  {
+    "url": "https://www.expertmotion.biz.id/",
+    "error": "ENOTFOUND"
+  }
+]

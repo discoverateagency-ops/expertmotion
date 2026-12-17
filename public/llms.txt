@@ -1,0 +1,35 @@
+# Expertmotion
+
+> Expertmotion adalah software edit video dengan AI buatan PT Global Digital Niaga untuk kreator dan usaha kecil di Windows 10/11 64-bit. Lisensinya dibayar sekali dan berlaku seumur hidup untuk 1 komputer.
+
+## Fakta utama
+
+- Agent Overview dan Agent Editor memakai kunci milik pengguna. Pemakaian dibayar langsung ke penyedia AI, dengan batas anggaran bulanan per koneksi.
+- Koneksi langsung Anthropic (Claude), OpenAI (ChatGPT), Google (Gemini) dan Meta (Muse). OpenRouter mencakup Grok, Kimi, DeepSeek dan model lain. Daftar model mengikuti penyedia dan akun.
+- 50 Paket Motion dalam 10 kategori, dengan intensitas Kalem, Standar dan Heboh.
+- 50 Sisipan Cerita dalam 10 kelompok, 40 Kinetic Beats.
+- 10 pilihan suara bahasa Indonesia dengan model lokal, serta 51 lagu instrumental bebas royalti (CC0).
+- Claude Desktop dan Claude Code dapat terhubung melalui MCP.
+- Periksa pilihan ekspor lokal yang ditampilkan oleh installer dan kemampuan PC.
+- Windows 10/11 64-bit, minimal 8 GB RAM (disarankan 16 GB), minimal 5 GB ruang kosong, GPU opsional.
+- PT Global Digital Niaga, Jl. Kemang Utara No.25A, Jakarta Selatan, DKI Jakarta, Indonesia.
+- Hubungi [WhatsApp Expertmotion](https://wa.me/6289673375779) untuk informasi dan pembelian.
+
+## Halaman
+
+- [Beranda](https://expertmotion.biz.id/): Alur kerja editor dan cara membeli.
+- [Fitur](https://expertmotion.biz.id/fitur/): Rincian fitur, ekspor, privasi dan persyaratan perangkat.
+- [Harga](https://expertmotion.biz.id/harga/): Harga, ketentuan lisensi, biaya AI dan FAQ.
+- [Blog](https://expertmotion.biz.id/blog/): Panduan edit video, AI, dan strategi konten.
+
+## Artikel
+
+- [Konten full AI dan risiko demonetisasi](https://expertmotion.biz.id/blog/ai-slop-video-full-ai-sepi-views/): Kenali risiko konten berulang dan cara membuat video yang terasa seperti karyamu.
+- [Menghitung biaya edit video, dari aplikasi sampai jasa](https://expertmotion.biz.id/blog/bayar-sekali-vs-langganan-aplikasi-edit-video/): Gunakan rumus sederhana untuk membandingkan pengeluaran berdasarkan pola produksimu.
+- [Edit video talking head, dari rekaman ke Reels](https://expertmotion.biz.id/blog/cara-edit-video-talking-head-otomatis/): Dari sinkronisasi mikrofon dan pemilihan take hingga ekspor Reels.
+- [Memilih model AI untuk merancang dan mengedit video](https://expertmotion.biz.id/blog/pilih-ai-untuk-edit-video-claude-chatgpt-gemini/): Uji model dengan brief yang sama sebelum memilih AI untuk diskusi dan edit.
+- [Menghubungkan Claude ke Expertmotion lewat MCP](https://expertmotion.biz.id/blog/apa-itu-mcp-hubungkan-claude-ke-expertmotion/): Kenali cara Claude memakai alur Expertmotion untuk membantu penyuntingan.
+- [Panduan memakai Paket Motion dan Sisipan Cerita](https://expertmotion.biz.id/blog/paket-motion-dan-sisipan-cerita/): Atur tampilan satu seri dan tambahkan grafis sesuai kebutuhan tiap adegan.
+
+- Konfirmasi harga lisensi satu komputer melalui WhatsApp.
+- [Panduan mulai](https://expertmotion.biz.id/panduan/mulai/)
