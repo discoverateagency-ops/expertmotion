@@ -1,0 +1,44 @@
+{
+  "widths": [
+    320,
+    360,
+    390,
+    412,
+    600,
+    601,
+    660,
+    700,
+    701,
+    768,
+    861,
+    980,
+    1280,
+    1440,
+    1920
+  ],
+  "paths": [
+    "/",
+    "/fitur/",
+    "/harga/",
+    "/blog/",
+    "/blog/ai-slop-video-full-ai-sepi-views/",
+    "/blog/bayar-sekali-vs-langganan-aplikasi-edit-video/",
+    "/blog/cara-edit-video-talking-head-otomatis/",
+    "/blog/pilih-ai-untuk-edit-video-claude-chatgpt-gemini/",
+    "/blog/apa-itu-mcp-hubungkan-claude-ke-expertmotion/",
+    "/blog/paket-motion-dan-sisipan-cerita/",
+    "/panduan/mulai/",
+    "/404.html"
+  ],
+  "errors": [],
+  "checks": [
+    "responsive screens 180; layout or page issues 0",
+    "menu focus, Escape, FAQ, price anchor and visible checkout pass",
+    "search by package or family, empty and reset pass",
+    "reduced motion, cut/restore, all caption styles, timing and keyboard seek pass",
+    "no JS and no WebGL fallback pass",
+    "WebGL2 renders, pauses, seeks to end and start, sleeps offscreen and respects runtime preference change",
+    "external requests 0"
+  ],
+  "external": []
+}

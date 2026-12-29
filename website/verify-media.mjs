@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { JSDOM } from '../Code/node_modules/jsdom/lib/api.js';
+import { JSDOM } from 'jsdom';
 import { build } from './build.mjs';
 
 // Use an internal playback fixture. The normal build never imports this file.
