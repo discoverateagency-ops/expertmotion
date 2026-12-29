@@ -90,16 +90,28 @@ function emblem(clock) {
     const geo=new T.ExtrudeGeometry(shape,{depth,curveSegments:10,bevelSegments:5,bevelThickness:bevel,bevelSize:bevel});
     const mat=new T.ShaderMaterial({vertexShader:vertex,fragmentShader:surface,uniforms:{part:{value:part},t:clock}});
     const mesh=new T.Mesh(geo,mat);
-    mesh.position.z=z;
+    mesh.position.z=mesh.userData.restZ=z;
     mesh.scale.set(scale,scale,1);
     group.add(mesh);
   }
-  layer(frame,1,-29,10,1.6,.985);
+  layer(frame,2,-29,10,1.6,.985);
   layer(frame,2,-16.8,1.45,.48,.994);
   layer(frame,1,-12.8,10,2);
   layer(frame,0,.15,5,1.7);
   layer(rounded(0,0,88,88,11,Math.PI/4),4,-10,2,.65);
   layer(eyes,3,-4,11,1.16);
+  // The reverse carries a separate play symbol, recessed inside the frame.
+  const play=new T.Shape();
+  play.moveTo(-18,-16);
+  play.quadraticCurveTo(-22,-18,-22,-13);
+  play.lineTo(-22,13);
+  play.quadraticCurveTo(-22,18,-18,16);
+  play.lineTo(13,2);
+  play.quadraticCurveTo(17,0,13,-2);
+  play.closePath();
+  layer(play,3,-18,4,1);
+  group.children[6].position.x=4;
+  group.children[6].rotation.y=Math.PI;
   group.scale.setScalar(2.59);
   return group;
 }
@@ -176,6 +188,8 @@ export async function createStage(canvas, context) {
   camera.position.z=1410;
   const t={value:0};
   const logo=emblem(t);
+  const separation=[-24,-14,-5,6,0,19,-6];
+  const ease=(a,b,x)=>T.MathUtils.smoothstep(x,a,b);
   const map=await new T.TextureLoader().loadAsync('/assets/img/reel.webp');
   map.anisotropy=Math.min(4,renderer.capabilities.getMaxAnisotropy());
   const strip=ribbon(map,t);
@@ -195,13 +209,22 @@ export async function createStage(canvas, context) {
     },
     draw(phase,x=0,y=0,scroll=0) {
       const tick=t.value=phase*2*Math.PI;
+      // The entire choreography follows the scrubber, including reverse seeks.
+      const layers=ease(.16,.26,phase)-ease(.30,.39,phase);
+      const turn=ease(.535,.715,phase);
+      logo.children.forEach((mesh,i)=>{
+        mesh.position.z=mesh.userData.restZ+separation[i]*layers;
+      });
+      const eyes=logo.children[5];
+      eyes.scale.y=1-.91*Math.exp(-Math.pow((phase-.842)*205,2));
       logo.rotation.set(.24+Math.sin(tick*2)*.067+y*.19+scroll*.45,
-        -.485+.19*Math.sin(tick)+x*.28+scroll*1.15,
+        -.485+.19*Math.sin(tick)+x*.28+scroll*1.15-.46*layers+turn*2*Math.PI,
         -.152+.085*Math.cos(tick+.9)-scroll*.37);
-      logo.position.set(-12+x*9,17+Math.sin(tick*2)*12+y*6+scroll*112,40+scroll*85);
+      logo.position.set(-12+x*9,17+Math.sin(tick*2)*12+y*6+scroll*112,40+scroll*85-80*layers-85*Math.sin(turn*Math.PI));
       strip.rotation.set(.09*Math.sin(tick),.06*Math.cos(tick),.055*Math.sin(tick+.2)-.32*scroll);
       strip.position.set(-x*16,-y*10+scroll*58,-50);
       dust.rotation.z=.16*Math.sin(tick)+scroll*.38;
+      dust.material.opacity=.39+.32*layers+.23*Math.sin(turn*Math.PI);
       dust.position.set(x*20,y*20,0);
       renderer.render(scene,camera);
     }

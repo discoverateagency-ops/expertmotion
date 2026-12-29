@@ -81,6 +81,16 @@ try {
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
   }
+  const studio = docs.get('/').getElementById('galeri');
+  assert.equal(studio.querySelector('#custom-caption').maxLength, 40);
+  const styles = [...studio.querySelectorAll('.theme-pick button')];
+  assert.equal(styles.length, 3);
+  for (const control of styles) {
+    const card = docs.get('/').getElementById(control.getAttribute('aria-controls'));
+    assert.equal(card.querySelector('strong').textContent, control.textContent);
+    assert.equal(card.querySelector('.words').textContent, studio.querySelector('input').placeholder);
+    assert.equal(card.querySelector('img').getAttribute('loading'), 'lazy');
+  }
   const catalogue = docs.get('/fitur/').querySelector('[data-catalogue]');
   const names = [...catalogue.querySelectorAll('details li')].map(li => li.textContent.trim());
   assert.equal(new Set(names).size, 50);

@@ -84,7 +84,7 @@ function titleSequence(hero,reduce) {
       if (!active || reduce.matches) { loading=false;return; }
       const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
       if (!gl) return;
-      const {createStage}=await import('./stage.js?v=1');
+      const {createStage}=await import('./stage.js?v=2');
       view=await createStage(canvas,gl);
       if (gl.isContextLost()) return stop();
       resize();
@@ -97,7 +97,8 @@ function titleSequence(hero,reduce) {
       }
     } catch { stop(); }
   }
-  canvas.addEventListener('webglcontextlost',stop);
+  canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();stop()});
+  canvas.addEventListener('webglcontextrestored',()=>{loading=false;mount()});
   hero.addEventListener('pointermove',e=>{
     if (!playing || e.pointerType!=='mouse') return;
     const b=hero.getBoundingClientRect();
@@ -189,6 +190,15 @@ function exercise(root) {
     }
   }
   play.addEventListener('click',()=>run(!playing));
+  // Home at frame zero and End at the last frame can leave the native
+  // value unchanged. Explicitly stop playback even if no input event fires.
+  seek.addEventListener('keydown',event=>{
+    if (event.key!=='Home' && event.key!=='End') return;
+    event.preventDefault();
+    run(false);
+    position=event.key==='Home'?0:Number(seek.max);
+    render();
+  });
   seek.addEventListener('input',()=>{run(false);position=Number(seek.value);render()});
   cut.addEventListener('click',()=>{
     trim=!trim;
@@ -217,7 +227,90 @@ function exercise(root) {
   watch(root,visible=>{if(!visible)run(false)});
 }
 
+// This is a local typography illustration. Never send, store or parse its text as markup.
+function gallery(root,reduce) {
+  const form=root.querySelector('form');
+  const field=form.querySelector('input');
+  const limit=form.querySelector('#caption-limit');
+  const play=form.querySelector('button');
+  const presets=root.querySelector('.theme-pick');
+  const selector=[...presets.querySelectorAll('button')];
+  const strip=root.querySelector('.samples');
+  const cards=[...strip.querySelectorAll('figure')];
+  let timer=0,total=0,shown=false;
+  function stop() {
+    clearTimeout(timer);
+    timer=0;
+    strip.classList.remove('showtime');
+    play.classList.remove('running');
+    play.firstElementChild.textContent='Putar';
+  }
+  function start() {
+    stop();
+    if (reduce.matches) return;
+    shown=true;
+    void strip.offsetWidth;
+    strip.classList.add('showtime');
+    play.classList.add('running');
+    play.firstElementChild.textContent='Hentikan';
+    timer=setTimeout(stop,total);
+  }
+  function render() {
+    stop();
+    const value=field.value.trim() || field.placeholder;
+    const words=value.split(/\s+/u);
+    limit.textContent=field.value.length+'/40';
+    const beat=Math.min(460,3000/words.length);
+    const end=beat*(words.length-1);
+    total=Math.round(end+1250);
+    strip.style.setProperty('--beat',beat+'ms');
+    strip.style.setProperty('--end',end+210+'ms');
+    strip.style.setProperty('--total',total+'ms');
+    for (const card of cards) {
+      const line=card.querySelector('.words');
+      line.classList.toggle('long',value.length>23 || words.some(word=>word.length>10));
+      line.classList.toggle('tight',value.length>33 || words.some(word=>word.length>16));
+      line.replaceChildren();
+      words.forEach((word,i)=>{
+        const node=document.createElement(i===words.length-1?'em':'span');
+        node.textContent=word;
+        node.style.setProperty('--at',i*beat+'ms');
+        if (i) line.append(' ');
+        line.append(node);
+      });
+    }
+  }
+  function select(index) {
+    selector.forEach((button,i)=>{
+      button.setAttribute('aria-pressed',String(i===index));
+      cards[i].classList.toggle('selected',i===index);
+    });
+  }
+  selector.forEach((button,i)=>button.addEventListener('click',()=>{select(i);start()}));
+  field.addEventListener('input',render);
+  form.addEventListener('submit',event=>{
+    event.preventDefault();
+    if (timer) stop(); else start();
+  });
+  function preferences() {
+    stop();
+    play.hidden=reduce.matches;
+  }
+  reduce.addEventListener('change',preferences);
+  preferences();
+  render();
+  select(0);
+  strip.classList.add('gallery-ready');
+  form.hidden=presets.hidden=false;
+  watch(strip,visible=>{
+    if (!visible) stop();
+    else if (!shown && !reduce.matches && strip.getBoundingClientRect().top<innerHeight) start();
+  });
+}
+
 export function init(hero,reduce) {
+  const designs=document.getElementById('galeri');
+  if (designs) gallery(designs,reduce);
   const sample=document.querySelector('.studio');
   if(sample) exercise(sample);
   titleSequence(hero,reduce);

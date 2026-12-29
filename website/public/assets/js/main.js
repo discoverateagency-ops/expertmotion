@@ -211,7 +211,7 @@ if (observe && !reduced.matches) {
       enter.unobserve(item.target);
     }
   }, {rootMargin:'0px 0px -3%'});
-  document.querySelectorAll('.home-body > section, .feature-row, .blog-row, .doc-entry').forEach(node => enter.observe(node));
+  document.querySelectorAll('.home-body > section, .steps, .feature-row, .blog-row, .doc-entry').forEach(node => enter.observe(node));
 }
 
 const hero = document.querySelector('#hero');
@@ -219,7 +219,7 @@ if (hero) {
   if (observe) new IntersectionObserver(([item]) => {
     hero.classList.toggle('in-frame', item.isIntersecting);
   }).observe(hero);
-  import('./motion.js?v=1').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
+  import('./motion.js?v=2').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
 }
 
 
