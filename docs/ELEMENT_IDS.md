@@ -671,3 +671,19 @@ Removed on 2026-10-26 with the layered lanes (Operator decision: CapCut-style ti
 Removed on 2026-10-25 with the LLM tier pickers (Operator feedback: one searchable model table instead of Fast / Balanced / Best; FR-115); the names are not reused: `scr.providers.assign.brainstorm` / `scr.providers.assign.editor` (exact model selects), `scr.providers.assign.brainstorm.tier` / `scr.providers.assign.editor.tier` (tier radiogroups), `scr.providers.assign.tier.option`, `scr.providers.assign.tier.empty`, `scr.providers.assign.custom`, `scr.providers.assign.brainstorm.advanced` / `scr.providers.assign.editor.advanced` (Advanced disclosures), `agent.brainstorm.footer.model.tier` / `agent.editor.footer.model.tier` (footer tier buttons), `agent.brainstorm.footer.model.option` / `agent.editor.footer.model.option` (footer Advanced rows; now `….footer.model.picker.row`). Also removed on 2026-10-25 (Operator decision: every model selectable, Free / Paid category), not reused: `scr.providers.models.filter.free` and `agent.<agent>.footer.model.picker.filter.free` (now `….category.free`), `scr.providers.models.row.reason` and `agent.<agent>.footer.model.picker.row.reason` (disabled-row reason; now `….row.warn`).
 
 Removed on 2026-10-25 together with Trial Mode (Operator decision; LICENSE_OPERATIONS §7); the names are not reused: `hdr.action.purchase` (header Purchase button), `scr.license.trial.continue` ("Continue with Trial"), `scr.license.trial.notice` (EM-5001 notice), `scr.onboarding.license` (onboarding Licence step).
+
+## Marketing website — motion studio
+
+These IDs live in the static website only, outside the desktop Editor.
+
+| data-el | Purpose |
+| --- | --- |
+| web.hero.stage | Keyframe and film ribbon, decorative |
+| web.hero.play | Play or pause the brand animation |
+| web.hero.seek | Scrub one loop with mouse, touch or arrow keys |
+| web.example.cut | Keep the second take or restore both |
+| web.example.style | Choose a visual treatment for the example caption |
+| web.example.play | Play or pause the silent timing illustration |
+| web.example.seek | Set the example playhead |
+| web.nav.contact | Contact sales via the site's WhatsApp link |
+| web.catalogue.search | Filter the published motion package list by name or family |

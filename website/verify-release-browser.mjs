@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { readFile, writeFile, readdir, stat } from 'node:fs/promises';
-import WebSocket from '../Code/node_modules/ws/wrapper.mjs';
+import WebSocket from 'ws';
 import { preview } from './preview.mjs';
 
 const debug = 'http://127.0.0.1:9327';

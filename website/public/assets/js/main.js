@@ -195,10 +195,60 @@ if (offerVersion) {
   document.addEventListener('visibilitychange', () => { if (!document.hidden) verifyOffer(); });
 }
 
+// The progress line stays in sync with anchor jumps and browser history.
+const header = document.querySelector('.site-header');
+function readingProgress() {
+  const range = document.documentElement.scrollHeight - innerHeight;
+  header.style.setProperty('--read',range > 0 ? Math.max(0, Math.min(1,scrollY/range)) : 0);
+}
+addEventListener('scroll',readingProgress,{passive:true});
+addEventListener('resize',readingProgress);
+readingProgress();
+if (observe && !reduced.matches) {
+  const enter = new IntersectionObserver(items => {
+    for (const item of items) if (item.isIntersecting) {
+      if (item.boundingClientRect.top > innerHeight * .62) item.target.classList.add('revealed');
+      enter.unobserve(item.target);
+    }
+  }, {rootMargin:'0px 0px -3%'});
+  document.querySelectorAll('.home-body > section, .steps, .feature-row, .blog-row, .doc-entry').forEach(node => enter.observe(node));
+}
+
 const hero = document.querySelector('#hero');
-if (hero && !reduced.matches && !navigator.connection?.saveData) {
-  const idle = fn => 'requestIdleCallback' in window ? requestIdleCallback(fn, {timeout:1500}) : setTimeout(fn,250);
-  const mount = () => idle(() => import('/assets/js/bg.js?v=2').then(module => module.bootBackground(hero)).catch(() => {}));
-  if (document.readyState === 'complete') mount();
-  else addEventListener('load', mount, {once:true});
+if (hero) {
+  if (observe) new IntersectionObserver(([item]) => {
+    hero.classList.toggle('in-frame', item.isIntersecting);
+  }).observe(hero);
+  import('./motion.js?v=2').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
+}
+
+
+// Filter the existing, server-visible list and restore open sections on clear.
+const finder = document.querySelector('.find-motion');
+if (finder) {
+  const packages = [...document.querySelectorAll('[data-catalogue] details')];
+  const field = finder.querySelector('input');
+  const label = finder.querySelector('[role=status]');
+  const normal = value => value.toLocaleLowerCase('id-ID').trim();
+  let restore = null;
+  field.addEventListener('input', () => {
+    const term = normal(field.value);
+    if (term && !restore) restore = packages.map(group => group.open);
+    let count = 0;
+    packages.forEach((group,i) => {
+      const family = normal(group.querySelector('summary').textContent).replace(/\s*\(\d+\)$/,'');
+      const all = family.includes(term);
+      const rows = [...group.querySelectorAll('li')];
+      const found = rows.filter(row => {
+        row.hidden = !all && !normal(row.textContent).includes(term);
+        return !row.hidden;
+      }).length;
+      count += found;
+      group.hidden = !found;
+      group.open = term ? Boolean(found) : (restore?.[i] ?? group.open);
+    });
+    if (!term) restore = null;
+    label.textContent = !term ? '' : count ? count+' paket ditemukan' : 'Paket tidak ditemukan. Coba kata lain.';
+  });
+  finder.hidden=false;
 }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rmdir, writeFile } from 'node:fs/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { JSDOM } from '../Code/node_modules/jsdom/lib/api.js';
+import { JSDOM } from 'jsdom';
 import { canonicalRedirect } from './hosting/routes.mjs';
 import { build, resolveOffer } from './build.mjs';
 import { features, releasedFeatures } from './product-features.mjs';
@@ -80,6 +80,16 @@ try {
     const response = await fetch(new URL(path, active.url));
     assert.equal(response.status, 200, path);
     await response.arrayBuffer();
+  }
+  const studio = docs.get('/').getElementById('galeri');
+  assert.equal(studio.querySelector('#custom-caption').maxLength, 40);
+  const styles = [...studio.querySelectorAll('.theme-pick button')];
+  assert.equal(styles.length, 3);
+  for (const control of styles) {
+    const card = docs.get('/').getElementById(control.getAttribute('aria-controls'));
+    assert.equal(card.querySelector('strong').textContent, control.textContent);
+    assert.equal(card.querySelector('.words').textContent, studio.querySelector('input').placeholder);
+    assert.equal(card.querySelector('img').getAttribute('loading'), 'lazy');
   }
   const catalogue = docs.get('/fitur/').querySelector('[data-catalogue]');
   const names = [...catalogue.querySelectorAll('details li')].map(li => li.textContent.trim());
