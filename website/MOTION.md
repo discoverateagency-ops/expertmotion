@@ -19,7 +19,16 @@ node verify.mjs dist-review
 node preview.mjs dist-review
 ```
 
-Open the loopback URL printed by the last command. The local server intentionally marks previews as non-indexable. Use a fresh output directory for each build. After approval, use the established hosting process for the built output, preserving the worker, redirects and cache policy.
+Open the loopback URL printed by the last command. The local server intentionally marks previews as non-indexable. Use a fresh output directory for each build.
+
+## Production deployment
+
+Use Cloudflare Workers Builds with the existing Worker named in `wrangler.jsonc`. Connect the GitHub repository to the production branch `main`, set the root directory to `website`, and keep preview builds off. Use these commands in that directory.
+
+- Build with `node hosting/build-worker.mjs`.
+- Deploy with `npx --yes wrangler@4.177.0 deploy`. Wrangler is Cloudflare's deployment CLI (MIT or Apache-2.0). It runs only during release.
+
+The build checks the sitemap and required files, removes the Pages-only handler and publishes only the static output in `dist/`. Cloudflare manages the custom domain and build credentials. Keep tokens out of Git. Check the commit and active version under Deployments. To undo a release, revert its Git commit on `main`. Cloudflare can also roll back to the previous working version while a fix is prepared.
 
 ## Asset provenance
 

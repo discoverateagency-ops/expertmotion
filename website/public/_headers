@@ -1,0 +1,5 @@
+/offer.json
+  Cache-Control: no-store
+
+https://*.workers.dev/*
+  X-Robots-Tag: noindex, nofollow
