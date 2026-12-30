@@ -30,8 +30,23 @@ function titleSequence(hero,reduce) {
   const seek=bar.querySelector('input');
   const button=bar.querySelector('button');
   const counter=bar.querySelector('.counter');
-  const save=navigator.connection?.saveData;
-  let active=false,playing=false,view=null,loading=false;
+  // Remember play/pause only in this tab. Playback also works without storage.
+  const key='expertmotion:hero';
+  let choice;
+  try { choice=sessionStorage.getItem(key); } catch {}
+  function remember(value) {
+    choice=value;
+    try { sessionStorage.setItem(key,value); } catch {}
+  }
+  const url=new URL(location.href);
+  const command=url.searchParams.get('motion');
+  if (command==='play' || command==='pause') {
+    remember(command);
+    url.searchParams.delete('motion');
+    try { history.replaceState(history.state,'',url); } catch {}
+  }
+  let playing=choice==='play' || (choice!=='pause' && !navigator.connection?.saveData);
+  let active=false,view=null,loading=false,failed=false;
   let current=0,last=0,request=0,x=0,y=0,tx=0,ty=0,progress=0;
   const lowPower=matchMedia('(max-width:700px)').matches;
   const period=1000/(lowPower?24:30);
@@ -58,55 +73,61 @@ function titleSequence(hero,reduce) {
     const a=1-Math.exp(-delta/165);
     x+=(tx-x)*a;
     y+=(ty-y)*a;
-    const bounds=hero.getBoundingClientRect();
-    progress+=(Math.min(1,Math.max(0,-bounds.top/bounds.height))-progress)*a;
+    if (!reduce.matches) {
+      const bounds=hero.getBoundingClientRect();
+      progress+=(Math.min(1,Math.max(0,-bounds.top/bounds.height))-progress)*a;
+    }
     paint();
   }
   function refresh() {
     cancelAnimationFrame(request);
     last=0;
     setPlayback(button,playing,'animasi');
+    button.title=button.getAttribute('aria-label');
     if (playing && active && view) request=requestAnimationFrame(step);
   }
   function stop() {
-    playing=false;
+    failed=true;
+    view=null;
     refresh();
     stage.classList.remove('ready');
     button.hidden=seek.hidden=true;
     bar.dataset.state='static';
-    view=null;
   }
   async function mount() {
-    if (view || loading || !active || save || reduce.matches) return;
+    if (view || loading || failed || !active || !playing) return;
     loading=true;
     try {
       await poster.decode().catch(()=>{});
-      if (!active || reduce.matches) { loading=false;return; }
+      if (!active || !playing) return;
       const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
-      if (!gl) return;
+      if (!gl) return stop();
       const {createStage}=await import('./stage.js?v=2');
       view=await createStage(canvas,gl);
       if (gl.isContextLost()) return stop();
       resize();
       stage.classList.add('ready');
-      if (!reduce.matches) {
-        bar.dataset.state='ready';
-        button.hidden=seek.hidden=false;
-        playing=true;
-        refresh();
-      }
-    } catch { stop(); }
+      bar.dataset.state='ready';
+      seek.hidden=false;
+      refresh();
+    } catch { stop(); } finally { loading=false; }
   }
   canvas.addEventListener('webglcontextlost',event=>{event.preventDefault();stop()});
-  canvas.addEventListener('webglcontextrestored',()=>{loading=false;mount()});
+  canvas.addEventListener('webglcontextrestored',()=>{failed=false;button.hidden=false;mount()});
   hero.addEventListener('pointermove',e=>{
-    if (!playing || e.pointerType!=='mouse') return;
+    if (!playing || reduce.matches || e.pointerType!=='mouse') return;
     const b=hero.getBoundingClientRect();
     tx=(e.clientX-b.left)/b.width*2-1;
     ty=(e.clientY-b.top)/b.height*2-1;
   },{passive:true});
   hero.addEventListener('pointerleave',()=>{tx=ty=0});
-  button.addEventListener('click',()=>{playing=!playing;refresh()});
+  button.hidden=false;
+  button.addEventListener('click',()=>{
+    playing=!playing;
+    remember(playing?'play':'pause');
+    refresh();
+    if (playing) mount();
+  });
   seek.addEventListener('input',()=>{
     playing=false;
     refresh();
@@ -114,15 +135,9 @@ function titleSequence(hero,reduce) {
     paint();
   });
   addEventListener('resize',resize);
-  reduce.addEventListener('change',()=>{
-    if (view) {
-      playing=!reduce.matches;
-      refresh();
-      button.hidden=seek.hidden=reduce.matches;
-      bar.dataset.state=playing?'ready':'static';
-      if (!playing) { current=x=y=tx=ty=progress=0;paint(); }
-    } else mount();
-  });
+  // Reduced motion keeps the loop, without pointer or scroll parallax.
+  reduce.addEventListener('change',()=>{x=y=tx=ty=progress=0});
+  refresh();
   watch(hero,visible=>{active=visible;refresh();if (active) mount()});
 }
 

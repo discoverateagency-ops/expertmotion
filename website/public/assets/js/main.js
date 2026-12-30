@@ -219,7 +219,7 @@ if (hero) {
   if (observe) new IntersectionObserver(([item]) => {
     hero.classList.toggle('in-frame', item.isIntersecting);
   }).observe(hero);
-  import('./motion.js?v=2').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
+  import('./motion.js?v=3').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
 }
 
 
