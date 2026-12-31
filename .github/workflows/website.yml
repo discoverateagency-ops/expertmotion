@@ -28,6 +28,9 @@ jobs:
         with:
           node-version-file: website/.nvmrc
           package-manager-cache: false
+      - name: Test animation viewport and product pages
+        working-directory: website
+        run: node --test hosting/motion-viewport.test.mjs hosting/showcase-content.test.mjs
       - name: Build the public pages and check assets
         working-directory: website
         run: node hosting/build-worker.mjs

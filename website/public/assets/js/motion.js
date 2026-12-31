@@ -144,7 +144,9 @@ function titleSequence(hero,reduce) {
   // Reduced motion keeps the loop, without pointer or scroll parallax.
   reduce.addEventListener('change',()=>{x=y=tx=ty=progress=0});
   refresh();
-  watch(hero,visible=>{active=visible;refresh();if (active) mount()});
+  // The hero also contains the headline and CTA. Observe only the visual stage
+  // so short mobile viewports do not allocate or render WebGL below the fold.
+  watch(stage,visible=>{active=visible;refresh();if (active) mount()});
 }
 
 // Timings are illustrative and in centiseconds. A clip starts with its
