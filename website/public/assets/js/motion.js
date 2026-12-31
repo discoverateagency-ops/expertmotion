@@ -10,7 +10,8 @@ function setPlayback(button,playing,what) {
 }
 
 function watch(node,change) {
-  let onScreen = true;
+  // Delay expensive work for a page reached through a deep link.
+  let onScreen = !('IntersectionObserver' in window);
   const update = () => change(onScreen && !document.hidden);
   document.addEventListener('visibilitychange',update);
   if ('IntersectionObserver' in window) {
@@ -102,8 +103,10 @@ function titleSequence(hero,reduce) {
       if (!active || !playing) return;
       const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
       if (!gl) return stop();
-      const {createStage}=await import('./stage.js?v=2');
-      view=await createStage(canvas,gl);
+      const {createStage}=hero.dataset.scene
+        ? await import('./sections.js?v=1')
+        : await import('./stage.js?v=2');
+      view=await createStage(canvas,gl,hero.dataset.scene);
       if (gl.isContextLost()) return stop();
       resize();
       stage.classList.add('ready');

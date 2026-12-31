@@ -31,9 +31,9 @@
 <link rel="manifest" href="/site.webmanifest?v=3">
 <link rel="preload" href="/assets/fonts/inter.woff2?v=1" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/jetbrains-mono-latin-500.woff2?v=1" as="font" type="font/woff2" crossorigin>
-<link rel="stylesheet" href="/assets/css/style.css?v=12">
+<link rel="stylesheet" href="/assets/css/style.css?v=15">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://expertmotion.biz.id/#org","name":"PT Global Digital Niaga","brand":{"@type":"Brand","name":"Expertmotion"},"url":"https://expertmotion.biz.id","logo":"https://expertmotion.biz.id/assets/img/brand/icon-512.png","address":{"@type":"PostalAddress","streetAddress":"Jl. Kemang Utara No.25A","addressLocality":"Jakarta Selatan","addressRegion":"DKI Jakarta","addressCountry":"ID"},"contactPoint":{"@type":"ContactPoint","telephone":"+62-896-7337-5779","contactType":"sales","availableLanguage":["id"]}},{"@type":"WebSite","@id":"https://expertmotion.biz.id/#website","name":"Expertmotion","url":"https://expertmotion.biz.id","inLanguage":"id-ID","publisher":{"@id":"https://expertmotion.biz.id/#org"}},{"@type":"SoftwareApplication","@id":"https://expertmotion.biz.id/#app","name":"Expertmotion","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":"id-ID","description":"Editor video untuk Windows 10 dan 11 64-bit.","featureList":["Agent Overview dan Agent Editor","Potong otomatis dan sinkronisasi mikrofon","50 Paket Motion","50 Sisipan Cerita","40 Kinetic Beats","51 lagu instrumental CC0","Caption kata per kata","Hubungkan Claude lewat MCP"]},{"@type":"BreadcrumbList","itemListElement":[{"@type":"ListItem","position":1,"name":"Beranda","item":"https://expertmotion.biz.id/"},{"@type":"ListItem","position":2,"name":"Fitur","item":"https://expertmotion.biz.id/fitur/"}]}]}</script>
-<script type="module" src="/assets/js/main.js?v=12"></script>
+<script type="module" src="/assets/js/main.js?v=15"></script>
 </head>
 <body><a class="skip-link" href="#main">Langsung ke konten</a>
 <header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="Expertmotion, Beranda"><img src="/assets/img/brand/expertmotion-lime.svg" alt="" width="966" height="146"></a>
@@ -45,7 +45,30 @@
   <path d="M4 19h16"></path>
 </svg></button>
 <nav class="mobile-menu" id="mobile-menu" aria-label="Navigasi seluler" hidden><a href="/">Beranda</a><a href="/fitur/" aria-current="page">Fitur</a><a href="/harga/">Harga</a><a href="/blog/">Blog</a><a href="/panduan/mulai/">Panduan</a></nav></div></header>
-<main id="main" tabindex="-1"><div class="container"><nav class="crumb" aria-label="Jejak navigasi"><a href="/">Beranda</a> <span aria-hidden="true">/</span> <span aria-current="page">Fitur</span></nav><header class="page-intro"><span class="route-label">Panduan produk</span><h1>Fitur Expertmotion</h1><p>Expertmotion adalah software edit video untuk Windows 10/11 64-bit dengan lisensi sekali bayar. Kamu bisa menyusun rencana dengan agent AI, mengedit di linimasa dan merender video di komputermu.</p></header><div class="docs"><nav class="docs-nav" aria-label="Daftar bagian fitur"><p>Di halaman ini</p><ul><li><a href="#edit-dengan-ai">Edit dengan AI</a></li><li><a href="#potong-otomatis">Potong &amp; rapikan rekaman</a></li><li><a href="#motion">Motion &amp; grafis</a></li><li><a href="#suara-caption-musik">Suara, caption &amp; musik</a></li><li><a href="#ekspor">Ekspor &amp; privasi</a></li><li><a href="#spesifikasi">Spesifikasi komputer</a></li></ul></nav><div class="docs-copy"><section id="edit-dengan-ai" class="doc-group"><h2>Edit dengan AI</h2><p>Diskusikan idenya, baca rencana penyuntingan, lalu jalankan atau rapikan dengan tangan.</p><div class="doc-entry"><h3>Agent Overview (Diskusi)</h3><p>Bingung videonya mau dibuat seperti apa? Bahas ide, hook, alur dan gaya di obrolan Diskusi. Agent Overview dapat meriset internet dan menyerahkan arahan konkret ke Agent Editor.</p><ul class="plain-list"><li>
+<main id="main" tabindex="-1"><div class="container"><nav class="crumb" aria-label="Jejak navigasi"><a href="/">Beranda</a> <span aria-hidden="true">/</span> <span aria-current="page">Fitur</span></nav><header class="page-intro sequence" id="hero" data-scene="layers">
+  <div class="sequence-layout">
+    <div class="sequence-copy">
+      <div class="kicker">Fitur Expertmotion</div>
+      <h1>Satu linimasa.<br><mark>Banyak gaya.</mark></h1>
+      <p class="lead">Pilih bagian terbaik dengan bantuan AI, rapikan suara, lalu padukan caption dan grafis dari 50 paket motion. Semua di PC Windows kamu.</p>
+      <a class="primary" data-el="web.section.jump" href="#edit-dengan-ai">Jelajahi fitur<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M12 3v17m-7-7 7 7 7-7"/></svg></a>
+    </div>
+    <div class="stage" data-el="web.section.stage" aria-hidden="true">
+      <div class="aura"></div>
+      <img class="still" src="/assets/img/layers.webp" width="1200" height="960" fetchpriority="high" alt="">
+      <canvas class="scene"></canvas>
+    </div>
+  </div>
+  <div class="transport" data-state="static">
+      <button class="play" data-el="web.section.play" type="button" aria-label="Putar animasi" hidden></button>
+      <span class="counter" aria-hidden="true">00:00:00</span>
+      <div class="ruler">
+        <input data-el="web.section.seek" type="range" min="0" max="1200" value="0" aria-label="Posisi animasi halaman" hidden>
+        <i aria-hidden="true"></i>
+      </div>
+      <span class="end-time" aria-hidden="true">00:12:00</span>
+    </div>
+</header><div class="docs"><nav class="docs-nav" aria-label="Daftar bagian fitur"><p>Di halaman ini</p><ul><li><a href="#edit-dengan-ai">Edit dengan AI</a></li><li><a href="#potong-otomatis">Potong &amp; rapikan rekaman</a></li><li><a href="#motion">Motion &amp; grafis</a></li><li><a href="#suara-caption-musik">Suara, caption &amp; musik</a></li><li><a href="#ekspor">Ekspor &amp; privasi</a></li><li><a href="#spesifikasi">Spesifikasi komputer</a></li></ul></nav><div class="docs-copy"><section id="edit-dengan-ai" class="doc-group"><h2>Edit dengan AI</h2><p>Diskusikan idenya, baca rencana penyuntingan, lalu jalankan atau rapikan dengan tangan.</p><div class="doc-entry"><h3>Agent Overview (Diskusi)</h3><p>Bingung videonya mau dibuat seperti apa? Bahas ide, hook, alur dan gaya di obrolan Diskusi. Agent Overview dapat meriset internet dan menyerahkan arahan konkret ke Agent Editor.</p><ul class="plain-list"><li>
 
 Susun ide, hook dan urutan cerita</li><li>
 
