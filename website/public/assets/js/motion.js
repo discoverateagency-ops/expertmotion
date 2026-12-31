@@ -10,7 +10,8 @@ function setPlayback(button,playing,what) {
 }
 
 function watch(node,change) {
-  let onScreen = true;
+  // Delay expensive work for a page reached through a deep link.
+  let onScreen = !('IntersectionObserver' in window);
   const update = () => change(onScreen && !document.hidden);
   document.addEventListener('visibilitychange',update);
   if ('IntersectionObserver' in window) {
@@ -102,13 +103,15 @@ function titleSequence(hero,reduce) {
       if (!active || !playing) return;
       const gl=canvas.getContext('webgl2',{alpha:true,antialias:true,powerPreference:'low-power'});
       if (!gl) return stop();
-      const {createStage}=await import('./stage.js?v=2');
-      view=await createStage(canvas,gl);
+      const {createStage}=hero.dataset.scene
+        ? await import('./sections.js?v=1')
+        : await import('./stage.js?v=2');
+      view=await createStage(canvas,gl,hero.dataset.scene);
       if (gl.isContextLost()) return stop();
       resize();
       stage.classList.add('ready');
       bar.dataset.state='ready';
-      seek.hidden=false;
+      button.hidden=seek.hidden=false;
       refresh();
     } catch { stop(); } finally { loading=false; }
   }
@@ -121,7 +124,10 @@ function titleSequence(hero,reduce) {
     ty=(e.clientY-b.top)/b.height*2-1;
   },{passive:true});
   hero.addEventListener('pointerleave',()=>{tx=ty=0});
-  button.hidden=false;
+  // Keep a paused visitor's play button available, but only show pause
+  // when an autoplay frame can actually be displayed.
+  button.hidden=playing;
+  if (playing) bar.dataset.state='loading';
   button.addEventListener('click',()=>{
     playing=!playing;
     remember(playing?'play':'pause');

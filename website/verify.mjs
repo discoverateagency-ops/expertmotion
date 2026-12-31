@@ -68,6 +68,19 @@ try {
   assert.equal(titles.size, paths.size);
   assert.equal(descriptions.size, paths.size);
   assert.equal(docs.get('/').querySelector('.hero .actions a:nth-child(2)').getAttribute('href'), '/harga/#penawaran');
+  const sceneIDs = new Set();
+  for (const [route, page] of docs) {
+    if (route === '/' || !page.querySelector('.page-intro, .article-head')) continue;
+    const hero = page.querySelector('#hero[data-scene]');
+    assert.ok(hero, route);
+    const id = hero.dataset.scene;
+    assert.ok(id && !sceneIDs.has(id), route);
+    sceneIDs.add(id);
+    assert.ok(hero.querySelector('canvas.scene') && hero.querySelector('.still[src$="/' + id + '.webp"]'), route);
+    assert.ok(hero.querySelector('button.play[aria-label]') && hero.querySelector('.transport input[type="range"][max="1200"]'), route);
+  }
+  assert.ok(sceneIDs.size >= 10);
+  for (const module of ['motion','sections','stage']) assets.add('/assets/js/' + module + '.js');
   const links = new Set();
   for (const [path, doc] of docs) for (const a of doc.querySelectorAll('a[href]')) {
     const url = new URL(a.getAttribute('href'), `${origin}${path}`);

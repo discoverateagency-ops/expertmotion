@@ -7,6 +7,10 @@
 - In **Satu kalimat, tiga gaya**, enter up to 40 characters. On wide screens, three portraits show the same text with different timing. On phones, tap the style names to compare them. The page renders the input as text locally. It has no upload or storage step. With reduced motion enabled the gallery stays still.
 - Under **Fitur**, filter the catalogue of 50 packages by category or name. Under **Harga**, review the existing WhatsApp contact and price confirmation flow. The build still controls approved media, offers and feature visibility.
 
+Each item in the main navigation opens on a distinct 12-second scene. Fitur layers footage, a filmstrip and a waveform. Harga turns a printed license card in its orbit. Blog turns a magazine page along a curved spine. Panduan closes a hinged clapperboard. The six article covers use smaller illustrations of the topic. The section controls use `web.section.stage`, `web.section.play`, `web.section.seek` and `web.section.jump`. Test the keyboard controls with Home, End and the arrow keys. Pause on one page and follow a menu link to check that the preference carries over in the tab.
+
+The secondary page renderer is in `public/assets/js/sections.js`. Each page constructs only its own scene. The transparent WebP stills use its first frame, rendered at 1200 × 960 for menu pages and 1120 × 504 for articles. Use a WebGL 2 canvas with a preserved drawing buffer when refreshing these stills. Draw at phase zero and keep the alpha channel. The live renderer uses the normal transient buffer.
+
 The gallery controls use the website identifiers `web.gallery.text`, `web.gallery.play` and `web.gallery.theme`.
 
 ## Build and review
