@@ -17,6 +17,7 @@ for (const art of document.querySelectorAll('.poster,.step-art,.connection-art,.
 const picker = document.querySelector('.switcher');
 if (picker instanceof HTMLElement) {
   const choices = Array.from(picker.querySelectorAll('button'));
+  /** @param {HTMLButtonElement} active */
   function select(active) {
     for (const choice of choices) {
       const panel = document.getElementById(choice.getAttribute('aria-controls') || '');
