@@ -1,6 +1,6 @@
 # Expertmotion
 
-> Expertmotion adalah aplikasi edit video AI buatan PT Global Digital Niaga untuk kreator dan usaha kecil di Windows 10/11 64-bit. Lisensinya dibayar sekali untuk 1 komputer Windows.
+> Expertmotion adalah aplikasi edit video AI buatan PT Kontiner Kerja Optima untuk kreator dan usaha kecil di Windows 10/11 64-bit. Lisensinya dibayar sekali untuk 1 komputer Windows.
 
 ## Fakta utama
 
@@ -12,7 +12,7 @@
 - Claude Desktop dan Claude Code dapat terhubung melalui MCP.
 - Periksa pilihan ekspor lokal yang ditampilkan oleh installer dan kemampuan PC.
 - Windows 10/11 64-bit, RAM minimal 8 GB (16 GB disarankan), dan ruang dasar 5 GB. Siapkan ruang tambahan untuk rekaman, cache, model dan hasil ekspor. GPU opsional untuk edit dasar.
-- PT Global Digital Niaga, Jl. Kemang Utara No.25A, Jakarta Selatan, DKI Jakarta, Indonesia.
+- PT Kontiner Kerja Optima, Jl. Kemang Utara No. 19A, Kec. Mampang Prapatan, Kota Jakarta Selatan, Daerah Khusus Ibukota Jakarta, Indonesia.
 - Hubungi [WhatsApp Expertmotion](https://wa.me/6289673375779) untuk informasi dan pembelian.
 
 ## Halaman

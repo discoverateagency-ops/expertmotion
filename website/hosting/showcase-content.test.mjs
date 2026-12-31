@@ -68,3 +68,30 @@ test('Panduan keeps inbound anchors, accessible export checks and local artwork'
     assert.equal(data.toString('ascii', 8, 12), 'WEBP');
   }
 });
+
+test('all website pages use the same current company details and branded footer', async () => {
+  const { readdir } = await import('node:fs/promises');
+  const paths = (await readdir(new URL('../public/', import.meta.url), { recursive: true }))
+    .filter(path => path.endsWith('.html'));
+  assert.ok(paths.includes('404.html'));
+  assert.equal(paths.length, 12);
+  const home = await read('index.html');
+  const footer = source => source.match(/<footer class="site-footer">[\s\S]*?<\/footer>/)?.[0];
+  for (const path of paths) {
+    const page = await read(path);
+    assert.equal(footer(page), footer(home), path);
+    assert.ok(footer(page).includes('class="brand footer-brand"'));
+    assert.ok(footer(page).includes('/assets/img/brand/expertmotion-lime.svg'));
+    assert.ok(footer(page).includes('PT Kontiner Kerja Optima'));
+    assert.ok(footer(page).includes('No. 19A, Kec. Mampang Prapatan'));
+    assert.ok(footer(page).includes('class="footer-contact"'));
+    assert.doesNotMatch(page, /PT Global Digital Niaga|No\.25A|merek milik pemiliknya masing-masing/);
+    const graph = JSON.parse(page.match(/<script type="application\/ld\+json">(.*?)<\/script>/)[1])['@graph'];
+    const org = graph.find(item => item['@type'] === 'Organization');
+    assert.equal(org.name, 'PT Kontiner Kerja Optima', path);
+    assert.equal(org.address.streetAddress, 'Jl. Kemang Utara No. 19A, Kec. Mampang Prapatan', path);
+    assert.equal(org.address.addressLocality, 'Kota Jakarta Selatan', path);
+    assert.equal(org.address.addressRegion, 'Daerah Khusus Ibukota Jakarta', path);
+  }
+  assert.doesNotMatch(await read('llms.txt'), /PT Global Digital Niaga|No\.25A/);
+});
