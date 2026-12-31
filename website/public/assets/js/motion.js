@@ -111,7 +111,7 @@ function titleSequence(hero,reduce) {
       resize();
       stage.classList.add('ready');
       bar.dataset.state='ready';
-      seek.hidden=false;
+      button.hidden=seek.hidden=false;
       refresh();
     } catch { stop(); } finally { loading=false; }
   }
@@ -124,7 +124,10 @@ function titleSequence(hero,reduce) {
     ty=(e.clientY-b.top)/b.height*2-1;
   },{passive:true});
   hero.addEventListener('pointerleave',()=>{tx=ty=0});
-  button.hidden=false;
+  // Keep a paused visitor's play button available, but only show pause
+  // when an autoplay frame can actually be displayed.
+  button.hidden=playing;
+  if (playing) bar.dataset.state='loading';
   button.addEventListener('click',()=>{
     playing=!playing;
     remember(playing?'play':'pause');

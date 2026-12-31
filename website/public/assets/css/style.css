@@ -360,7 +360,7 @@ body{-webkit-font-smoothing:antialiased}
 .wa svg{width:25px}
 .wa:hover{border-color:var(--accent);box-shadow:0 0 22px #c8ff3d28}
 .wa:hover path{fill:var(--accent)}
-body:has(.hero.in-frame) .wa:not(:focus){visibility:hidden}
+body:has(#hero.in-frame) .wa:not(:focus){visibility:hidden}
 .hero{isolation:isolate;background:#050505}
 .hero-wrap{padding-block:0 22px}
 .hero-grid{position:relative;display:flex;align-items:center;min-height:clamp(598px,48.5vw,700px);padding-block:clamp(42px,5.15vw,78px) clamp(38px,4.4vw,68px)}
