@@ -162,7 +162,11 @@ if (offerVersion) {
   let refreshTimer;
   const fallbackHref = document.documentElement.dataset.offerFallback;
   const confirmPrice = (href) => {
-    for (const node of document.querySelectorAll('[data-price]')) node.textContent = 'Konfirmasi harga melalui WhatsApp';
+    for (const node of document.querySelectorAll('[data-price]')) {
+      node.textContent = 'Konfirmasi harga melalui WhatsApp';
+      const offerPrice = node.closest('.offer-content .price-number');
+      if (offerPrice) offerPrice.hidden = true; // The confirmation button already conveys the fallback.
+    }
     for (const node of document.querySelectorAll('[data-promo-copy]')) node.hidden = true;
     for (const link of document.querySelectorAll('[data-checkout]')) {
       link.textContent = 'Konfirmasi harga melalui WhatsApp';
@@ -211,7 +215,7 @@ if (observe && !reduced.matches) {
       enter.unobserve(item.target);
     }
   }, {rootMargin:'0px 0px -3%'});
-  document.querySelectorAll('.home-body > section, .steps, .feature-row, .blog-row, .doc-entry').forEach(node => enter.observe(node));
+  document.querySelectorAll('.home-body > section, .steps, .feature-row, .blog-row, .doc-entry, .show-card, .offer-card, .cost-card, .payment-card').forEach(node => enter.observe(node));
 }
 
 const hero = document.querySelector('#hero');
@@ -219,7 +223,7 @@ if (hero) {
   if (observe) new IntersectionObserver(([item]) => {
     hero.classList.toggle('in-frame', item.isIntersecting);
   }).observe(hero);
-  import('./motion.js?v=4').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
+  import('./motion.js?v=5').then(({init}) => init(hero,reduced)).catch(() => { /* Static poster and script remain usable offline. */ });
 }
 
 

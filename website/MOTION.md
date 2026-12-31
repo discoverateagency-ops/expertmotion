@@ -2,7 +2,7 @@
 
 ## What to try
 
-- On the homepage, drag the 12-second timeline. The 3D emblem separates into layers, turns to reveal a play symbol, and reassembles into its original keyframe. The ribbon follows the playhead in either direction. The scene pauses outside the viewport and when the tab is hidden. The hero starts automatically even with reduced motion enabled. In that mode pointer and scroll parallax stay off, the captions stay still and other page transitions remain disabled. The play/pause control remembers the last explicit choice for this tab. Use `?motion=play` to restart after a pause or `?motion=pause` for a still first view. With data saving enabled, choose play to load the 3D scene. A local poster covers browsers without WebGL 2.
+- On the homepage, drag the 12-second timeline. The 3D emblem separates into layers, turns to reveal a play symbol, and reassembles into its original keyframe. The ribbon follows the playhead in either direction. The scene starts loading only when its visual stage intersects the viewport (not just the headline). Playback pauses when the stage leaves the viewport or the tab is hidden. The hero starts automatically even with reduced motion enabled. In that mode pointer and scroll parallax stay off, the captions stay still and other page transitions remain disabled. The play/pause control remembers the last explicit choice for this tab. Use `?motion=play` to restart after a pause or `?motion=pause` for a still first view. With data saving enabled, choose play to load the 3D scene. A local poster covers browsers without WebGL 2.
 - Select **Lihat cara kerjanya** and then **Potong pengulangan**. The silent example shortens from 6.6 to 3.4 seconds. Restore the first take or try a different caption style. The example illustrates a workflow without requiring a file or access to the desktop editor.
 - In **Satu kalimat, tiga gaya**, enter up to 40 characters. On wide screens, three portraits show the same text with different timing. On phones, tap the style names to compare them. The page renders the input as text locally. It has no upload or storage step. With reduced motion enabled the gallery stays still.
 - Under **Fitur**, filter the catalogue of 50 packages by category or name. Under **Harga**, review the existing WhatsApp contact and price confirmation flow. The build still controls approved media, offers and feature visibility.
@@ -34,6 +34,7 @@ Configure the GitHub environment `expertmotion-production` to allow only the bra
 Run these steps from a clean `website/` checkout with the Node version from `.nvmrc` to test locally without credentials.
 
 ```sh
+node --test hosting/motion-viewport.test.mjs hosting/showcase-content.test.mjs
 node hosting/build-worker.mjs
 npm ci --prefix hosting/cli --ignore-scripts --no-audit --no-fund
 hosting/cli/node_modules/.bin/wrangler deploy --dry-run
@@ -45,7 +46,7 @@ The build checks the sitemap and required files, then publishes static files wit
 
 - The six-frame atlas in `assets/img/reel.webp` and the three fictional presenters in `assets/img/creators.webp` were generated specifically for this website with ChatGPT. The gallery identifies the portraits as AI illustrations.
 - The local fallback in `assets/img/keyframe.webp` was rendered from the 3D emblem and atlas. The original Expertmotion identity supplied the reference geometry. The waveform in `assets/img/signal.svg` is an original illustration.
-- The local renderer uses [Three.js 0.180.0](https://www.npmjs.com/package/three/v/0.180.0) under the MIT licence. Keep both unmodified modules and the licence together in `assets/vendor/three-0.180.0/`. The full renderer loads only when the hero needs it.
+- The local renderer uses [Three.js 0.180.0](https://www.npmjs.com/package/three/v/0.180.0) under the MIT licence. Keep both unmodified modules and the licence together in `assets/vendor/three-0.180.0/`. The full renderer loads only when the visual stage needs it.
 - [Three.js animation and performance guidance](https://github.com/CloudAI-X/threejs-skills/tree/9dd1234d3a3bbc23be6d0d46bce63c2962b940c6) informed the implementation. The website ships its own scene and interaction code.
 
 ## Local verification on 30 December 2026
@@ -53,3 +54,9 @@ The build checks the sitemap and required files, then publishes static files wit
 The production configuration built 11 public pages with the existing WhatsApp offer and zero approved media entries. Static checks covered 73 internal links, 31 FAQ entries, 50 catalogue names, gallery markup, media visibility and offer timing. Chromium checks covered the 11 routes and the 404 page at 15 widths from 320 to 1920 px. Separate gallery tests exercised seven input cases at eight widths including long words, emoji and literal markup. Release fixtures covered playback, fallback controls and an expired offer in an open tab.
 
 Review the reports in `evidence/local-static.json`, `evidence/motion-studio.json` and `evidence/motion-release.json`. TypeScript checks passed. A network restriction prevented the full application suite from completing. Production and physical devices still need review.
+
+## Product page review — 31 December 2026
+
+Fitur uses five illustrated groups and native expandable details, while the 50-name motion catalogue remains searchable outside disclosures. Harga separates the licence, external AI costs, PC requirements, payment comparison, FAQ and purchase steps. Both reuse existing art and animation sequences; no new offer or media approval is implied. Deep links and FAQ structured data remain intact.
+
+Before the viewport fix, all 11 live routes passed animation loading/playback and horizontal-overflow checks at 1440 × 900 and 390 × 844. A 568 × 320 landscape viewport reproduced unnecessary homepage scene playback before the visual stage appeared. The regression tests cover stage intersection, tab visibility and explicit pause; the source tests cover preserved product anchors, catalogue, offer hooks and FAQ. Physical phones, Safari, and the Windows app are outside this web audit.
