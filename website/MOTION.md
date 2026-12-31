@@ -27,12 +27,19 @@ Open the loopback URL printed by the last command. The local server intentionall
 
 ## Production deployment
 
-Use Cloudflare Workers Builds with the existing Worker named in `wrangler.jsonc`. Connect the GitHub repository to the production branch `main`, set the root directory to `website`, and keep preview builds off. Use these commands in that directory.
+GitHub Actions runs `.github/workflows/website.yml` when a website or workflow change targets `main`. Pull requests build and check the site without credentials. A push to `main` publishes the checked `website/dist/` output to the existing Worker. To redeploy the current version, select **Actions → Deploy Expertmotion website → Run workflow** on `main`.
 
-- Build with `node hosting/build-worker.mjs`.
-- Deploy with `npx --yes wrangler@4.177.0 deploy`. Wrangler is Cloudflare's deployment CLI (MIT or Apache-2.0). It runs only during release.
+Configure the GitHub environment `expertmotion-production` to allow only the branch `main`. It needs two environment secrets, `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN`. In the Worker's settings, use the external CI/CD token with Editor access limited to the Worker named in `wrangler.jsonc`. Keep the custom domain in Cloudflare. Leave native Workers Builds disconnected to avoid duplicate releases. Rotate the token by replacing the environment secret, verifying a deployment and revoking the old token.
 
-The build checks the sitemap and required files, removes the Pages-only handler and publishes only the static output in `dist/`. Cloudflare manages the custom domain and build credentials. Keep tokens out of Git. Check the commit and active version under Deployments. To undo a release, revert its Git commit on `main`. Cloudflare can also roll back to the previous working version while a fix is prepared.
+Run these steps from a clean `website/` checkout with the Node version from `.nvmrc` to test locally without credentials.
+
+```sh
+node hosting/build-worker.mjs
+npm ci --prefix hosting/cli --ignore-scripts --no-audit --no-fund
+hosting/cli/node_modules/.bin/wrangler deploy --dry-run
+```
+
+The build checks the sitemap and required files, then publishes static files without the Pages-only handler. Cloudflare Wrangler (MIT or Apache-2.0) and its dependencies are locked under `hosting/cli/`. The deploy job adds an `X-Expertmotion-Revision` response header to the home page and checks the header and HTML at https://expertmotion.biz.id/. If this last check fails, check the active version in Cloudflare before retrying. For a rollback, revert the release commit on `main` or use Cloudflare's previous version while preparing a fix.
 
 ## Asset provenance
 
