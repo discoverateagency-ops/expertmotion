@@ -34,6 +34,8 @@
 <link rel="stylesheet" href="/assets/css/style.css?v=15">
 <script type="application/ld+json">{"@context":"https://schema.org","@graph":[{"@type":"Organization","@id":"https://expertmotion.biz.id/#org","name":"PT Global Digital Niaga","brand":{"@type":"Brand","name":"Expertmotion"},"url":"https://expertmotion.biz.id","logo":"https://expertmotion.biz.id/assets/img/brand/icon-512.png","address":{"@type":"PostalAddress","streetAddress":"Jl. Kemang Utara No.25A","addressLocality":"Jakarta Selatan","addressRegion":"DKI Jakarta","addressCountry":"ID"},"contactPoint":{"@type":"ContactPoint","telephone":"+62-896-7337-5779","contactType":"sales","availableLanguage":["id"]}},{"@type":"WebSite","@id":"https://expertmotion.biz.id/#website","name":"Expertmotion","url":"https://expertmotion.biz.id","inLanguage":"id-ID","publisher":{"@id":"https://expertmotion.biz.id/#org"}},{"@type":"SoftwareApplication","@id":"https://expertmotion.biz.id/#app","name":"Expertmotion","applicationCategory":"MultimediaApplication","operatingSystem":"Windows 10, Windows 11","inLanguage":"id-ID","description":"Edit rekamanmu di Windows dengan Expertmotion. Potong take berulang, tata suara, beri caption dan motion, lalu ekspor. Lisensi sekali bayar untuk satu komputer.","featureList":["Agent Overview dan Agent Editor","Potong otomatis dan sinkronisasi mikrofon","50 Paket Motion","50 Sisipan Cerita","40 Kinetic Beats","51 lagu instrumental CC0","Caption kata per kata","Hubungkan Claude lewat MCP"]}]}</script>
 <script type="module" src="/assets/js/main.js?v=16"></script>
+<link rel="stylesheet" href="/assets/css/studio.css?v=1">
+<script type="module" src="/assets/js/studio.js?v=1"></script>
 </head>
 <body><a class="skip-link" href="#main">Langsung ke konten</a>
 <header class="site-header"><div class="container header-inner"><a class="brand" href="/" aria-label="Expertmotion, Beranda"><img src="/assets/img/brand/expertmotion-lime.svg" alt="" width="966" height="146"></a>
@@ -164,24 +166,131 @@
 <div class="feature-row"><div class="feature-copy"><h3>Rencanakan edit di Diskusi dan Editor</h3><p>Di Diskusi, susun ide dan kalimat pembuka. Di Editor, coba minta “Buang pengulangan dan pakai harga yang terakhir.” Baca rencananya sebelum menekan Execute untuk menerapkan perubahan. Tinjau hasilnya di linimasa atau gunakan Undo jika perlu.</p></div><!-- media:agent-chat:start --><div class="plan-art" aria-hidden="true"><span>Buang pengulangan dan pakai harga yang terakhir.</span><div><img width="30" height="30" alt="" src="/favicon.svg"><span>Simpan take kedua. Sorot <strong>Rp25.000</strong> saat angkanya disebut.</span></div></div><!-- media:agent-chat:end --></div>
 <div class="feature-row alternate"><div class="feature-copy"><h3>Potong otomatis untuk rekaman bicara</h3><p>Rekaman ditranskrip, suara mic diselaraskan dengan video, dan Expertmotion membantu memilih pengambilan yang lebih rapi. Periksa potongan dan tingkat suara sebelum ekspor.</p><ul class="plain-list"><li>Transkrip bahasa Indonesia dan Inggris.</li><li>Mic terpisah otomatis disinkronkan.</li><li>Pelacakan wajah membantu menempatkan grafis di luar area wajah. Cek lagi saat kamu bergerak.</li></ul></div><!-- media:smart-cut:start --><div class="cut-art" aria-hidden="true"><span>Take 01</span><span>Take 02</span><i></i></div><!-- media:smart-cut:end --></div>
 
-<div class="feature-row"><div class="feature-copy"><h3>50 Paket Motion dan 50 Sisipan Cerita</h3>
-<p>Paket Motion mengatur seluruh tampilan video sekaligus, termasuk warna, font, animasi teks, transisi, caption dan musik. Ada 10 kategori dan 3 intensitas, yaitu Kalem, Standar dan Heboh.</p>
-<p>Sisipan Cerita adalah grafis B-roll siap pakai, misalnya Angka Melonjak, Pin Peta, Versus, atau Sebelum dan Sesudah.</p></div><div class="feature-media strips"><!-- media:packages-strip:start --><div class="reel-index"><h4>Paket Motion</h4><ol><li>Presentation Clean</li><li>Pitch Deck Bold</li><li>Flash Sale</li><li>Produk Premium</li><li>UMKM Ceria</li><li>Kuliner Lezat</li><li>Papan Tulis</li><li>Kuis Seru</li></ol></div><!-- media:packages-strip:end --><!-- media:inserts-strip:start --><div class="reel-index"><h4>Sisipan Cerita</h4><ol><li>Judul Hantam</li><li>Tanya Besar</li><li>Angka Melonjak</li><li>Adu Batang</li><li>Pin Peta</li><li>Lini Masa</li><li>Diagram Alur</li><li>Versus</li></ol></div><!-- media:inserts-strip:end --></div></div>
+<div class="folio">
+  <div class="rail-head">
+    <div><div class="eyeline">Galeri motion</div><h3>Pilih gaya videomu.</h3></div>
+    <div class="switcher" role="group" aria-label="Jenis contoh animasi" hidden>
+      <button type="button" aria-pressed="true" aria-controls="paket">Paket Motion</button>
+      <button type="button" aria-pressed="false" aria-controls="sisipan">Sisipan Cerita</button>
+    </div>
+  </div>
+  <div id="paket" class="sampler">
+      <h4>Paket Motion</h4>
+      <p>50 paket dalam 10 kategori. Atur warna, huruf, transisi, caption, dan musik sekaligus. Pilih intensitas Kalem, Standar, atau Heboh.</p>
+      <!-- media:packages-strip:start -->
+      <div class="poster-grid">
+        <figure class="poster">
+          <div class="poster-art cinema" aria-hidden="true"><div class="poster-film"></div><span>SEBUAH PERJALANAN</span><b>Pagi di Bromo</b></div>
+          <figcaption>Storytelling Cinematic<button type="button" data-el="web.example.play" aria-label="Putar contoh Storytelling Cinematic" hidden></button></figcaption>
+        </figure>
+<figure class="poster">
+          <div class="poster-art surf" aria-hidden="true"><div class="poster-film"></div><b>KEJAR<br><em>OMBAK</em></b></div>
+          <figcaption>Motivasi Bold<button type="button" data-el="web.example.play" aria-label="Putar contoh Motivasi Bold" hidden></button></figcaption>
+        </figure>
+<figure class="poster">
+          <div class="poster-art coast" aria-hidden="true"><div class="poster-film"></div><b>Bali</b><span>Catatan perjalanan</span></div>
+          <figcaption>Travel Vlog<button type="button" data-el="web.example.play" aria-label="Putar contoh Travel Vlog" hidden></button></figcaption>
+        </figure>
+      </div>
+      <!-- media:packages-strip:end -->
+    </div>
+  <div id="sisipan" class="sampler">
+      <h4>Sisipan Cerita</h4>
+      <p>50 grafis siap pakai untuk menonjolkan angka, menandai lokasi, atau membandingkan dua adegan.</p>
+      <!-- media:inserts-strip:start -->
+      <div class="poster-grid">
+        <figure class="poster">
+          <div class="poster-art growth" aria-hidden="true"><div class="poster-film"></div><span>Penonton baru</span><b>+85%</b><i></i><i></i><i></i><i></i><i></i></div>
+          <figcaption>Angka Melonjak<button type="button" data-el="web.example.play" aria-label="Putar contoh Angka Melonjak" hidden></button></figcaption>
+        </figure>
+<figure class="poster">
+          <div class="poster-art pin" aria-hidden="true"><div class="poster-film"></div><i></i><b>Ubud, Bali</b></div>
+          <figcaption>Pin Peta<button type="button" data-el="web.example.play" aria-label="Putar contoh Pin Peta" hidden></button></figcaption>
+        </figure>
+<figure class="poster">
+          <div class="poster-art versus" aria-hidden="true"><div class="poster-film"></div><span>PAGI</span><b>VS</b><span>SORE</span></div>
+          <figcaption>Versus<button type="button" data-el="web.example.play" aria-label="Putar contoh Versus" hidden></button></figcaption>
+        </figure>
+      </div>
+      <!-- media:inserts-strip:end -->
+    </div>
+  <div class="rail-tail"><span>Ilustrasi animasi</span><a href="/fitur/#pilih-paket" class="arrow">Lihat semua Paket Motion</a></div>
+</div>
 <!-- media:editor-preview:start --><!-- media:editor-preview:end -->
 <!-- media:camera:start --><!-- media:camera:end -->
 <!-- media:captions:start --><!-- media:captions:end -->
 <!-- media:clip-machine:start --><!-- media:clip-machine:end -->
 <!-- media:voice:start --><!-- media:voice:end -->
 <!-- media:exports:start --><!-- media:exports:end -->
-<h3 class="also-title">Juga di dalamnya</h3><ul class="also">
-<li>Voice over offline 10 suara</li><li>Caption dari naskah, kata per kata</li><li>51 musik latar bebas royalti</li><li>40 Kinetic Beats</li><li>Hubungkan Claude lewat MCP</li><li>Pilihan ekspor lokal sesuai versi aplikasi dan kemampuan PC</li><li>Private Mode</li><li>Edit manual di timeline</li></ul>
 
-<p><a class="arrow" href="/fitur/">Jelajahi semua fitur</a></p></section>
-<section id="harga" class="chapter"><section id="penawaran" class="price-panel"><div class="price-main"><h2>Lisensi Expertmotion</h2><p class="price-number"><span class="amount" data-price>Konfirmasi harga melalui WhatsApp</span></p><p>Bayar sekali untuk 1 komputer Windows. Tanyakan cakupan pembaruan, tutorial video dan ebook saat mengonfirmasi pembelian.</p><p data-promo-copy hidden></p><p id="biaya-api">Agen AI memakai kunci API milikmu. Biaya pemakaian dibayar langsung ke penyedia AI. Langganan chat dan tagihan API diperiksa terpisah.</p><div class="actions"><a class="primary" data-checkout href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+ingin+memastikan+harga+lisensi+untuk+1+komputer+Windows+dan+langkah+aktivasinya." target="_blank" rel="noopener">Konfirmasi harga melalui WhatsApp</a><a data-ask href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+mau+memastikan+laptop+saya+cocok+untuk+mengedit+video.+Spesifikasi+apa+yang+perlu+saya+cek%3F">Tanya apakah PC saya cocok</a></div></div><div class="price-details" id="perangkat"><h3>Cocok untuk PC kamu?</h3><p>Windows 10/11 64-bit, RAM minimal 8 GB (16 GB disarankan), ruang dasar 5 GB di luar rekaman, cache, model dan hasil ekspor.</p><p>Mulai dari edit ringan dan unduh model yang diperlukan. Ukuran unduhan bergantung pada model dan versi aplikasi.</p><p><a href="/panduan/mulai/#model">Lihat panduan model dan ekspor</a></p></div></section></section>
-<section id="beli" class="chapter purchase">
-<h2>Cara beli</h2><ol class="buy-steps"><li><h3>Hubungi Expertmotion</h3><p>Tanyakan kecocokan PC jika masih ragu.</p></li><li><h3>Konfirmasi nominal</h3><p>Minta total dan instruksi resmi sebelum transfer.</p></li><li><h3>Terima akses</h3><p>Setelah pembayaran diverifikasi, minta installer, lisensi dan panduan aktivasi.</p></li></ol><div class="actions"><a class="primary" data-checkout href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+ingin+memastikan+harga+lisensi+untuk+1+komputer+Windows+dan+langkah+aktivasinya." target="_blank" rel="noopener">Konfirmasi harga melalui WhatsApp</a><a data-ask href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+mau+memastikan+laptop+saya+cocok+untuk+mengedit+video.+Spesifikasi+apa+yang+perlu+saya+cek%3F">Tanya apakah PC saya cocok</a></div><p class="fine">Nomor yang tercantum di situs <a href="tel:+6289673375779">+62 896‑7337‑5779</a> <button type="button" class="copy-button" data-copy="number" hidden>Salin nomor</button></p><p role="status" data-copy-status></p></section>
-<section id="mengapa" class="chapter "><div class="section-marker"><span>Catatan pembuat</span></div><div class="founders"><div><h2>Dibuat di Indonesia.</h2><p>Kami membuat konten sendiri setiap minggu. Bagian yang paling lama selalu sama: memotong rekaman, merapikan suara, memberi caption dan grafis. Expertmotion kami buat untuk pekerjaan itu, lalu kami pakai sendiri sebelum dijual.</p></div></div></section>
-<section id="perhatian" class="text-section"><h2>Bacaan untuk kreator</h2><p><a href="/blog/ai-slop-video-full-ai-sepi-views/">Konten AI dan aturan monetisasi</a></p></section></div></main>
+<div class="tool-tray">
+  <div class="rail-head"><h3>Alat edit lainnya</h3><a class="arrow" href="/fitur/">Semua fitur</a></div>
+  <ul><li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M3 10v4m4-8v12m5-15v18m5-14v10m4-7v4"/></svg><div><strong>10 suara narasi</strong><span>Bisa dipakai offline</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h18v14H3zM6 11v3h4m4-3v3h4"/></svg><div><strong>Caption</strong><span>Dari naskah, kata per kata</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M9 17V5l11-2v12M9 17a3 3 0 1 1-3-3h3m11 1a3 3 0 1 1-3-3h3"/></svg><div><strong>51 musik latar</strong><span>Bebas royalti</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M2 12h5l3-9 4 18 3-9h5"/></svg><div><strong>40 Kinetic Beats</strong><span>Animasi mengikuti irama</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M9 8 4 12l5 4m6-8 5 4-5 4M14 4l-4 16"/></svg><div><strong>Claude</strong><span>Terhubung lewat MCP</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M12 15V3m-5 5 5-5 5 5M4 14v6h16v-6"/></svg><div><strong>Ekspor lokal</strong><span>Sesuai versi aplikasi dan PC</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M5 10h14v11H5zM8 10V7a4 4 0 0 1 8 0v3m-4 4v3"/></svg><div><strong>Private Mode</strong><span>Blokir koneksi keluar</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M3 5h12v5H3zm6 9h12v5H9zM6 3v18"/></svg><div><strong>Linimasa</strong><span>Atur potongan secara manual</span></div></li>
+</ul>
+</div>
+</section>
+<section id="harga" class="chapter folio">
+  <div id="penawaran" class="duo">
+    <div class="pass offer-content">
+      <img src="/assets/img/license.webp" alt="" width="1200" height="960" loading="lazy">
+      <div class="eyeline">Lisensi Expertmotion</div>
+      <h2>Bayar sekali.</h2>
+      <p>Untuk satu komputer Windows.</p>
+      <p class="price-number"><span class="amount" data-price>Konfirmasi harga melalui WhatsApp</span></p>
+      <p data-promo-copy hidden></p>
+      <a class="primary" data-checkout href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+ingin+memastikan+harga+lisensi+untuk+1+komputer+Windows+dan+langkah+aktivasinya." target="_blank" rel="noopener">Konfirmasi harga melalui WhatsApp</a>
+      <details id="biaya-api"><summary>Biaya AI dan pembaruan</summary>
+        <p>Agen AI memakai kunci API milikmu. Kamu membayar penyedia AI secara terpisah dari langganan chat. Tanyakan cakupan pembaruan, tutorial video, dan ebook saat membeli.</p>
+      </details>
+    </div>
+    <div id="perangkat">
+      <div class="eyeline">Spesifikasi minimum</div><h3>Cocok untuk PC kamu?</h3>
+      <ul class="spec-lines"><li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M3 3h7v7H3zm11 0h7v7h-7zM3 14h7v7H3zm11 0h7v7h-7z"/></svg><div><strong>Windows 10 atau 11</strong><span>Sistem 64-bit</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M2 6h20v12H2zM6 10v3m4-3v3m4-3v3m4-3v3M6 18v2m4-2v2m4-2v2m4-2v2"/></svg><div><strong>RAM minimal 8 GB</strong><span>Disarankan 16 GB</span></div></li>
+<li><svg aria-hidden="true" width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.65" stroke-linejoin="round" stroke-linecap="round"><path d="M3 13h18v7H3zM3 13l3-9h12l3 9m-4 3.5h.1m-11 0h4"/></svg><div><strong>Ruang dasar 5 GB</strong><span>Siapkan ruang ekstra untuk rekaman, model, cache, dan ekspor.</span></div></li>
+</ul>
+      <div class="spec-links"><a data-ask href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+mau+memastikan+laptop+saya+cocok+untuk+mengedit+video.+Spesifikasi+apa+yang+perlu+saya+cek%3F">Tanya apakah PC saya cocok</a><a href="/panduan/mulai/#model">Panduan model dan ekspor</a></div>
+    </div>
+  </div>
+</section>
+<section id="beli" class="folio">
+  <div class="eyeline">Cara beli</div><h2>Dari chat sampai aktivasi.</h2>
+  <ol class="storyline"><li><div class="step-art"><span>01</span><img src="/assets/img/studio/chat.webp" loading="lazy" alt="" width="480" height="480"></div>
+      <div><h3>Hubungi kami</h3><p>Kirim spesifikasi PC lewat WhatsApp jika kamu ingin memastikan kecocokannya.</p></div></li>
+<li><div class="step-art"><span>02</span><img src="/assets/img/studio/receipt.webp" loading="lazy" alt="" width="480" height="480"></div>
+      <div><h3>Cek totalnya</h3><p>Minta harga akhir dan instruksi pembayaran resmi sebelum transfer.</p></div></li>
+<li><div class="step-art"><span>03</span><img src="/assets/img/studio/key.webp" loading="lazy" alt="" width="480" height="480"></div>
+      <div><h3>Terima akses</h3><p>Setelah pembayaran terverifikasi, minta installer, lisensi, dan panduan aktivasi.</p></div></li>
+</ol>
+  <div class="contact-bar"><a class="primary" data-checkout href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+ingin+memastikan+harga+lisensi+untuk+1+komputer+Windows+dan+langkah+aktivasinya." target="_blank" rel="noopener">Konfirmasi harga melalui WhatsApp</a>
+    <div><a href="tel:+6289673375779">+62 896‑7337‑5779</a>
+      <button type="button" class="copy-button" data-copy="number" hidden>Salin nomor</button></div>
+  </div>
+  <p role="status" data-copy-status></p>
+</section>
+<section id="mengapa" class="folio">
+  <img src="/assets/img/studio/indonesia.webp" alt="" width="1600" height="574" loading="lazy">
+  <div><div class="eyeline">Catatan pembuat</div><h2>Dibuat di <em>Indonesia.</em></h2>
+    <p>Setiap minggu kami memotong rekaman, merapikan suara, dan menambahkan caption. Kami membuat Expertmotion untuk mempercepat pekerjaan itu, lalu memakainya sendiri sebelum menjualnya.</p>
+  </div>
+</section>
+<section id="perhatian" class="folio">
+  <div class="rail-head"><h2>Bacaan untuk kreator</h2><a class="arrow" href="/blog/#artikel">Semua artikel</a></div>
+  <div class="reads"><a href="/blog/ai-slop-video-full-ai-sepi-views/"><div><img src="/assets/img/blog/repeat.webp" alt="" loading="lazy" width="800" height="360"></div>
+        <span>Monetisasi</span><h3>Konten full AI dan risiko demonetisasi</h3></a>
+<a href="/blog/cara-edit-video-talking-head-otomatis/"><div><img src="/assets/img/blog/cut.webp" alt="" loading="lazy" width="800" height="360"></div>
+        <span>Tutorial</span><h3>Edit video talking head, dari rekaman ke Reels</h3></a>
+<a href="/blog/pilih-ai-untuk-edit-video-claude-chatgpt-gemini/"><div><img src="/assets/img/blog/dialog.webp" alt="" loading="lazy" width="800" height="360"></div>
+        <span>Alat AI</span><h3>Memilih model AI untuk mengedit video</h3></a>
+</div>
+</section></div></main>
 <footer class="site-footer"><div class="container">
 <div class="footer-links"><nav aria-label="Tautan footer"><a href="/">Beranda</a><a href="/fitur/">Fitur</a><a href="/harga/">Harga</a><a href="/blog/">Blog</a><a href="/harga/#faq">FAQ</a><a href="/harga/#faq-tutorial">Tutorial dan ebook</a><a href="https://wa.me/6289673375779?text=Halo+Expertmotion%2C+saya+mau+memastikan+laptop+saya+cocok+untuk+mengedit+video.+Spesifikasi+apa+yang+perlu+saya+cek%3F" data-ask target="_blank" rel="noopener">Chat WhatsApp</a><a href="/panduan/mulai/">Panduan mulai</a></nav></div>
 <address><strong>PT Global Digital Niaga</strong><br>Jl. Kemang Utara No.25A, Jakarta Selatan, DKI Jakarta, Indonesia</address>
