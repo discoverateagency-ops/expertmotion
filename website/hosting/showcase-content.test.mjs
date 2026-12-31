@@ -34,3 +34,37 @@ test('pricing showcase retains release-controlled pricing, contact links and FAQ
   assert.equal(questions.length, 13);
   assert.ok(graph.every(item => !item.offers));
 });
+
+test('Beranda keeps both visual studies, official contacts and release-controlled pricing', async () => {
+  const page = await read('index.html');
+  assert.match(page, /studio\.css\?v=\d+/);
+  assert.match(page, /studio\.js\?v=\d+/);
+  for (const id of ['paket', 'sisipan']) {
+    assert.ok(page.includes('aria-controls="' + id + '"'));
+    assert.ok(page.includes('id="' + id + '" class="sampler"'));
+  }
+  assert.equal((page.match(/class="poster-art /g) ?? []).length, 6);
+  assert.equal((page.match(/aria-label="Putar contoh [^"]+"/g) ?? []).length, 6);
+  assert.equal((page.match(/data-checkout[^>]+href="https:\/\/wa\.me\/6289673375779\?/g) ?? []).length, 2);
+  assert.ok(page.includes('<span class="amount" data-price>Konfirmasi harga melalui WhatsApp</span>'));
+  assert.ok(page.includes('href="tel:+6289673375779"'));
+  for (const id of ['harga','penawaran','perangkat','biaya-api','beli','mengapa','perhatian']) {
+    assert.equal(page.split('id="' + id + '"').length, 2, id);
+  }
+});
+
+test('Panduan keeps inbound anchors, accessible export checks and local artwork', async () => {
+  const guide = await read('panduan/mulai/index.html');
+  for (const id of ['instalasi','pc-8gb','lokal-online','model','rekaman','jualan','naskah','ekspor']) {
+    assert.equal(guide.split('id="' + id + '"').length, 2, id);
+  }
+  assert.equal((guide.match(/<label><input type="checkbox">/g) ?? []).length, 4);
+  assert.match(guide, /<progress value="0" max="4" aria-label=/);
+  const pages = guide + await read('index.html');
+  const art = new Set(Array.from(pages.matchAll(/src="\/(assets\/img\/studio\/[a-z]+\.webp)"/g), m => m[1]));
+  assert.equal(art.size, 7);
+  for (const path of art) {
+    const data = await readFile(new URL('../public/' + path, import.meta.url));
+    assert.equal(data.toString('ascii', 8, 12), 'WEBP');
+  }
+});
