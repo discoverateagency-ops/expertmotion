@@ -14,7 +14,13 @@ for (const [, url] of pages) {
   const path = new URL(url).pathname.slice(1);
   await access(new URL(path + 'index.html', dist));
 }
-for (const file of ['index.html', '404.html', '_headers', 'offer.json', 'assets/css/style.css', 'assets/js/main.js']) {
+// A missing lazy-loaded module would otherwise silently leave the hero still.
+const required = [
+  'index.html', '404.html', '_headers', 'offer.json', 'assets/css/style.css',
+  'assets/js/main.js', 'assets/js/motion.js', 'assets/js/stage.js',
+  'assets/img/keyframe.webp', 'assets/img/reel.webp', 'assets/img/creators.webp',
+];
+for (const file of required) {
   await access(new URL(file, dist));
 }
-console.log(`Checked ${pages.length} public routes for Cloudflare Workers.`);
+console.log(`Checked ${pages.length} public routes and ${required.length} required files for Cloudflare Workers.`);
